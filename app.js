@@ -283,7 +283,7 @@ async function setPhoto(path,slot=1){
 }
 const twoPhotos=()=>!!(S.me?.photo&&S.me?.photo2);
 /* What makes a photo pass the face check. */
-const PHOTO_TIPS=`<ul class="ptips"><li>${I('scan-face',15)}<span><b>Your face must be clearly visible:</b> just you, facing the camera, nothing covering it</span></li><li>${I('sun',15)}Good light. No filters, sunglasses, masks or mirror selfies</li><li>${I('layers',15)}Two different, recent photos, like one close-up and one from another day</li></ul>`;
+const PHOTO_TIPS=`<ul class="ptips"><li>${I('scan-face',15)}<span><b>Your face must be clearly visible:</b> just you, facing the camera, nothing covering it.</span></li><li>${I('sun',15)}Good light. No filters, sunglasses, masks or mirror selfies.</li><li>${I('layers',15)}Two different, recent photos, like one close-up and one from another day.</li></ul>`;
 /* The two photo slots (photo 2 only after photo 1). An empty slot opens the picker, with the tips shown under the
    slots while a photo is still missing. A photo you already have just shows as itself; tapping Change gives the tips
    in a popup first (photoRules). */
@@ -1871,8 +1871,8 @@ function onboardHtml(){
     body=`${LOGO}${suBar()}<h1 class="pt">About you</h1>
     <label for="o_name">First name</label><input id="o_name" maxlength="40" autocomplete="given-name" value="${esc(d.name||'')}">
     <label for="o_last">Last name</label><input id="o_last" maxlength="40" autocomplete="family-name" value="${esc(d.last||'')}">
-    <label for="o_job">What you do <span class="mute" style="font-weight:400">(optional)</span></label><input id="o_job" maxlength="40" placeholder="e.g. Designer, student" value="${esc(d.job||'')}">
-    <label for="o_bio">About you <span class="mute" style="font-weight:400">(optional)</span></label><textarea id="o_bio" maxlength="300" placeholder="Hosts see this when you ask to join">${esc(d.bio||'')}</textarea>
+    <label for="o_job">What you do</label><input id="o_job" maxlength="40" placeholder="e.g. Designer, student" value="${esc(d.job||'')}">
+    <label for="o_bio">About you</label><textarea id="o_bio" maxlength="300" placeholder="Hosts see this when you ask to join">${esc(d.bio||'')}</textarea>
     <label for="o_hood">Home area</label>${placeBox('o_hood','Search your area or city, e.g. Indiranagar, Bengaluru',d.hood,'Areas in India')}
     ${locBtn('o_hood','Use my current location')}<p class="small mute" style="margin-top:6px">You'll see plans within ${NEAR_KM} km.</p>
     ${AUTHU.terms?'':`<label class="chk top" style="margin-top:18px"><input type="checkbox" id="o_ok" ${d.ok?'checked':''}> <span>I agree to the <a href="terms" ${tgt}>Terms</a> and <a href="privacy" ${tgt}>Privacy policy</a></span></label>`}
@@ -2156,7 +2156,7 @@ function resendTimer(){
 
 /* ---------- sign-in form checks ---------- */
 const EMAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PW_RULES=[['8+ characters',p=>p.length>=8],['A letter',p=>/[a-z]/i.test(p)],['A number',p=>/\d/.test(p)],['A symbol (stronger)',p=>/[^A-Za-z0-9]/.test(p)]];
+const PW_RULES=[['8+ characters',p=>p.length>=8],['A letter',p=>/[a-z]/i.test(p)],['A number',p=>/\d/.test(p)],['A capital letter (stronger)',p=>/[A-Z]/.test(p)],['A symbol (stronger)',p=>/[^A-Za-z0-9]/.test(p)]];
 const COMMON_PW=new Set(['password','password1','password12','password123','passw0rd','12345678','123456789','1234567890','87654321','11111111','00000000',
   'qwerty12','qwerty123','qwertyuiop','asdfghjkl','1q2w3e4r','zaq12wsx','abc12345','abcd1234','iloveyou','letmein1','welcome1','welcome123','admin123',
   'sunshine','princess','football','baseball','superman','monkey123','india123','india@123','overhere','overhere1']);

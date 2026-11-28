@@ -15,9 +15,10 @@ const WEAK_WORDS = ['password', 'passwd', 'pass', 'welcome', 'qwerty', 'admin', 
 const LEET: Record<string, string> = { '@': 'a', '4': 'a', '0': 'o', '1': 'i', '!': 'i', '|': 'l', '3': 'e', '5': 's', '$': 's', '7': 't' };
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1qaz2wsx3edc4rfv'];
 
-/* The checklist under the meter. The symbol one isn't required, it only makes the password stronger. */
+/* The checklist under the meter. The capital letter and symbol aren't required, they only make the password stronger. */
 export const PW_RULES: [string, (p: string) => boolean][] = [
-  ['8+ characters', p => p.length >= 8], ['A letter', p => /[a-z]/i.test(p)], ['A number', p => /\d/.test(p)], ['A symbol (stronger)', p => /[^A-Za-z0-9]/.test(p)]];
+  ['8+ characters', p => p.length >= 8], ['A letter', p => /[a-z]/i.test(p)], ['A number', p => /\d/.test(p)],
+  ['A capital letter (stronger)', p => /[A-Z]/.test(p)], ['A symbol (stronger)', p => /[^A-Za-z0-9]/.test(p)]];
 
 export type PwWhy = 'common' | 'email' | 'word' | 'keys' | 'run' | 'year' | 'repeat';
 export type PwScore = { s: 0 | 1 | 2 | 3 | 4; why?: PwWhy; hit?: string };

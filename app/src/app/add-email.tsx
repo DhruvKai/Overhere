@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ProgressBar, useProgress } from '@/components/SignupPage';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Btn, CodeBoxes, Field, H, Icon, P } from '@/components/ui';
+import { Btn, CodeBoxes, Field, H, Icon, P, Verified } from '@/components/ui';
 import { friendly } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -59,12 +59,13 @@ export default function AddEmail() {
         <FormScroll contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
           {/* sign-up screens 7, 8 and 8b: how much is done */}
           <View style={{ marginBottom: 24 }}><ProgressBar pct={pct} /></View>
+          {step === 'add' ? <Verified text="Phone number verified" /> : null}
           <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: t.acc2, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
             <Icon name="mail" size={26} color={t.accink} />
           </View>
           {step === 'add' ? (<>
             <H size={28}>Add your email</H>
-            <P mute style={{ marginTop: 6, marginBottom: 24 }}>Your phone number is confirmed. Now add your email and confirm it with a code. It&apos;s for account emails only, and nobody else sees it.</P>
+            <P mute style={{ marginTop: 6, marginBottom: 24 }}>Now add your email and confirm it with a code. It&apos;s for account emails only, and nobody else sees it.</P>
             <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" autoFocus />
             <Btn title="Send code" onPress={send} busy={busy} off={!EMAIL_RE.test(email.trim())} />
           </>) : (<>

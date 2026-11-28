@@ -1,9 +1,9 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { planHref } from '@/components/Grow';
 import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Platform, Pressable, RefreshControl, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { BackHandler, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 import { FeedbackCard } from '@/components/Feedback';
 import { Header } from '@/components/Header';
 import { JoinSheet } from '@/components/JoinSheet';
@@ -47,6 +47,12 @@ export default function Discover() {
   const sort: Sort = !here && chosenSort === 'near' ? 'for' : chosenSort;
   const [pulling, setPulling] = useState(false);
   const [view, setView] = useState<'list' | 'map'>('list');
+  /* Back on the map goes to the list first, while Discover is the screen showing */
+  useFocusEffect(useCallback(() => {
+    if (view !== 'map') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setView('list'); return true; });
+    return () => sub.remove();
+  }, [view]));
   const [sheet, setSheet] = useState<'filters' | 'sort' | null>(null);
   const [asking, setAsking] = useState<Plan | null>(null);
 
@@ -123,7 +129,20 @@ export default function Discover() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         {tool('filter', 'Filters', () => setSheet('filters'), act.length > 0, act.length)}
         {tool('sliders', SORTS[sort][1], () => setSheet('sort'))}
-        {tool(view === 'list' ? 'map' : 'list', view === 'list' ? 'Map' : 'List', () => setView(view === 'list' ? 'map' : 'list'))}
+        {/* List | Map, both always showing with the current one filled (as on the website), so the way back from the
+            map is never a mystery. The phone's Back also returns from the map to the list. */}
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginLeft: 'auto', borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 99, padding: 3 }}>
+          {([['list', 'list', 'List'], ['map', 'map', 'Map']] as const).map(([k, icon, l]) => {
+            const on = view === k;
+            return (
+              <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${l} view`} onPress={() => setView(k)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 99, paddingHorizontal: 12, minHeight: 30, backgroundColor: on ? t.acc : 'transparent' }}>
+                <Icon name={icon} size={14} color={on ? t.onAcc : t.ink2} />
+                <Text style={{ color: on ? t.onAcc : t.ink2, fontWeight: '700', fontSize: 14 }}>{l}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 10 }}>
         <Text style={{ color: t.mute, fontSize: 13 }}><Text style={{ fontWeight: '700', color: t.ink }}>{list.length}</Text> {list.length === 1 ? 'plan' : 'plans'}{act.length ? ` of ${all.length}` : ''}</Text>

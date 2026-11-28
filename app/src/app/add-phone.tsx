@@ -59,7 +59,7 @@ export default function AddPhone() {
         {step === 'add' ? (<>
           <P mute style={{ marginBottom: 20 }}>We&apos;ll text a 6-digit code to confirm it. Nobody else sees your number.</P>
           <Field label="Mobile number" value={phone} onChangeText={v => { setErr(''); setPhone(digits(v)); }} keyboardType="phone-pad"
-            placeholder="98765 43210" textContentType="telephoneNumber" autoComplete="tel" hint="+91" autoFocus />
+            placeholder="98765 43210" textContentType="telephoneNumber" autoComplete="tel" prefix="+91" autoFocus />
           <Btn title="Send code" onPress={() => send()} busy={busy} off={!!problem(digits(phone))} />
         </>) : (<>
           <P style={{ marginBottom: 14 }}>Enter the code we sent to +91 {digits(phone)}.</P>

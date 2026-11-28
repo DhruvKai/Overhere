@@ -173,8 +173,10 @@ export default function SignIn() {
   /* a problem with the whole form, just above its button, where it's seen (as on the website) */
   const errLine = err ? <Text accessibilityLiveRegion="polite" style={{ color: t.bad, marginBottom: 10, fontSize: 14 }}>{err}</Text> : null;
   const switchMode = (
-    <TextLink title={signUp ? 'I already have an account' : 'New here? Create an account'}
-      onPress={() => { clearFe(); setPw2(''); setLeft2(false); if (signUp) setSignUp(false); else startSignUp(); }} style={{ marginTop: 6 }} />
+    <View style={{ alignItems: 'center', marginTop: 6 }}>
+      <TextLink title={signUp ? 'I already have an account' : 'New here? Create an account'}
+        onPress={() => { clearFe(); setPw2(''); setLeft2(false); if (signUp) setSignUp(false); else startSignUp(); }} />
+    </View>
   );
 
   /* the email box, with "Did you mean gmail.com?" for a likely typo (mailHint in web/app.js) */
@@ -220,8 +222,8 @@ export default function SignIn() {
 
           {mode === 'phone' && (<>
             <Field label="Mobile number" value={phone} onChangeText={v => setPhone(phoneDigits(v))} keyboardType="phone-pad"
-              placeholder="98765 43210" textContentType="telephoneNumber" autoComplete="tel"
-              hint={signUp ? "+91 · we'll text you a code. Then you'll add your email and a password." : "+91 · we'll text you a 6-digit code"} />
+              placeholder="98765 43210" textContentType="telephoneNumber" autoComplete="tel" prefix="+91"
+              hint={signUp ? "We'll text you a code. Then you'll add your email and a password." : "We'll text you a 6-digit code."} />
             {Agree}
             {errLine}
             <Btn title="Send code" onPress={() => sendCode()} busy={busy} off={!!phoneProblem(phoneDigits(phone)) || (signUp && !agreed)} />

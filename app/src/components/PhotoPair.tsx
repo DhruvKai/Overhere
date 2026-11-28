@@ -9,9 +9,9 @@ import { useModel, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
 const TIPS: [IconName, string][] = [
-  ['user', 'Your face must be clearly visible: just you, facing the camera, nothing covering it'],
-  ['sun', 'Good light. No filters, sunglasses, masks or mirror selfies'],
-  ['layers', 'Two different, recent photos, like one close-up and one from another day'],
+  ['user', 'Your face must be clearly visible: just you, facing the camera, nothing covering it.'],
+  ['sun', 'Good light. No filters, sunglasses, masks or mirror selfies.'],
+  ['layers', 'Two different, recent photos, like one close-up and one from another day.'],
 ];
 
 /* The two photos the face check is matched against, the same as photoPair in web/app.js: two square slots side by

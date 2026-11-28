@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image, type ImageContentPosition } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
@@ -10,11 +10,13 @@ import { column } from '@/lib/layout';
 import { PHOTOS } from '@/lib/photoFiles';
 
 /* First open: three pages on what Overhere is (the same story as the website's welcome page), then sign-up or
-   sign-in. Shown until someone picks one of those; sign-in.tsx remembers it. */
-const PAGES: { photo: keyof typeof PHOTOS; icon: IconName; title: string; text: string }[] = [
-  { photo: 'concert', icon: 'map-pin', title: 'Got a plan? Bring company.', text: "Post the movie, coffee or gig you're already going to. People nearby ask to join, and you pick who comes." },
-  { photo: 'chai', icon: 'layers', title: 'Swipe this week, discover more', text: 'Swipe right on a plan to ask to join. Discover has every plan, on a list or a map.' },
-  { photo: 'sukhna', icon: 'shield', title: 'Safe by design', text: 'Everyone does a face check, hosts approve every request, and every chat has SOS. Not a dating app.' },
+   sign-in. Shown until someone picks one of those; sign-in.tsx remembers it.
+   Each photo shows what its page says: a gig, someone browsing plans on their phone, and a group meeting in a busy
+   café. The last two are from Pexels (no credit needed): pexels.com/photo/4910131 and pexels.com/photo/4920902. `at` keeps the subject in view where a tall phone crops the photo's sides. */
+const PAGES: { photo: number; at?: ImageContentPosition; key: string; icon: IconName; title: string; text: string }[] = [
+  { key: 'gig', photo: PHOTOS.concert, icon: 'map-pin', title: 'Got a plan? Bring company.', text: "Post the movie, coffee or gig you're already going to. People nearby ask to join, and you pick who comes." },
+  { key: 'browse', photo: require('../../assets/intro/phone.webp'), at: { left: '31%', top: '50%' }, icon: 'layers', title: 'Swipe this week, discover more', text: 'Swipe right on a plan to ask to join. Discover has every plan, on a list or a map.' },
+  { key: 'safe', photo: require('../../assets/intro/group.webp'), icon: 'shield', title: 'Safe by design', text: 'Everyone does a face check, hosts approve every request, and every chat has SOS. Not a dating app.' },
 ];
 
 /* Under the startup animation, the text and buttons rise in one after another as its cover fades (Intro.tsx). */
@@ -46,8 +48,8 @@ export default function Welcome({ onDone }: { onDone: (signUp: boolean) => void 
       <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} onScrollEndDrag={onScroll} scrollEventThrottle={16}
         onLayout={() => pager.current?.scrollTo({ x: page * width, animated: false })}>
         {PAGES.map((p, i) => (
-          <View key={p.photo} style={{ width, height }} accessible accessibilityLabel={`${p.title}. ${p.text}`} accessibilityHint={`Page ${i + 1} of ${PAGES.length}`}>
-            <Image source={PHOTOS[p.photo]} style={{ position: 'absolute', width, height }} contentFit="cover" transition={200} />
+          <View key={p.key} style={{ width, height }} accessible accessibilityLabel={`${p.title}. ${p.text}`} accessibilityHint={`Page ${i + 1} of ${PAGES.length}`}>
+            <Image source={p.photo} style={{ position: 'absolute', width, height }} contentFit="cover" contentPosition={p.at ?? 'center'} transition={200} />
             {/* dark at the top too, so the logo and Skip stay readable on bright photos */}
             <LinearGradient colors={['rgba(10,8,5,0.72)', 'rgba(10,8,5,0.2)', 'rgba(10,8,5,0.25)', 'rgba(10,8,5,0.92)']} locations={[0, 0.24, 0.4, 0.78]} style={{ position: 'absolute', width, height }} />
           </View>
@@ -80,7 +82,7 @@ export default function Welcome({ onDone }: { onDone: (signUp: boolean) => void 
           <Rise i={3} on={intro}>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 20, marginBottom: 22 }} accessibilityLabel={`Page ${page + 1} of ${PAGES.length}`}>
             {PAGES.map((p, i) => (
-              <Pressable key={p.photo} onPress={() => go(i)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Go to page ${i + 1}`}>
+              <Pressable key={p.key} onPress={() => go(i)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Go to page ${i + 1}`}>
                 <View style={{ width: i === page ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.4)' }} />
               </Pressable>
             ))}

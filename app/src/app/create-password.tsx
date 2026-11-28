@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ProgressBar, useProgress } from '@/components/SignupPage';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Btn, H, Icon, P, PwField } from '@/components/ui';
+import { Btn, H, Icon, P, PwField, Verified } from '@/components/ui';
 import { friendly } from '@/lib/api';
 import PwMeter from '@/components/PwMeter';
 import { pwProblem } from '@/lib/password';
@@ -46,11 +46,12 @@ export default function CreatePassword() {
         <FormScroll contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
           {/* sign-up screens 7, 8 and 8b: how much is done */}
           <View style={{ marginBottom: 24 }}><ProgressBar pct={pct} /></View>
+          <Verified text="Email verified" />
           <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: t.acc2, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
             <Icon name="lock" size={26} color={t.accink} />
           </View>
           <H size={28}>Create a password</H>
-          <P mute style={{ marginTop: 6, marginBottom: 24 }}>Your email is confirmed. Now choose a password, so you can also sign in with {email} and this password.</P>
+          <P mute style={{ marginTop: 6, marginBottom: 24 }}>Choose a password, so you can also sign in with {email} and this password.</P>
           <PwField label="Password" value={pw} autoComplete="new-password" textContentType="newPassword" autoFocus error={fe.pw}
             onChangeText={v => { setPw(v); setErr(''); if (fe.pw && !(v && pwProblem(v, email))) setFe(f => ({ ...f, pw: '' })); }}
             onBlur={() => { if (pw) setFe(f => ({ ...f, pw: pwProblem(pw, email) })); }} />

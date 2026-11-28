@@ -169,8 +169,8 @@ function AboutYou() {
       <View style={{ height: 22 }} />
       <Field label="First name" value={name} onChangeText={v => { setErr(''); setName(v); }} maxLength={40} autoComplete="given-name" textContentType="givenName" />
       <Field label="Last name" value={last} onChangeText={v => { setErr(''); setLast(v); }} maxLength={40} autoComplete="family-name" textContentType="familyName" />
-      <Field label="What you do (optional)" value={job} onChangeText={setJob} maxLength={40} placeholder="e.g. Designer, student" />
-      <Field label="About you (optional)" value={bio} onChangeText={setBio} maxLength={300} multiline hint={`${bio.length}/300 · hosts see this when you ask to join`} />
+      <Field label="What you do" value={job} onChangeText={setJob} maxLength={40} placeholder="e.g. Designer, student" />
+      <Field label="About you" value={bio} onChangeText={setBio} maxLength={300} multiline hint={`${bio.length}/300 · hosts see this when you ask to join`} />
       <PlacePicker label="Home area" mode="area" value={hood} picked={!!ll} placeholder="e.g. Koramangala, Bengaluru"
         hint={`You'll see plans within ${NEAR_KM} km`}
         onChange={v => { setHood(v); setLl(null); setErr(''); }} onPick={p => { setHood(p.label); setLl(p.ll); setErr(''); }} locate="home" />

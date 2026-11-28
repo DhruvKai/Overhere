@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { useGrow } from '@/components/Grow';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type ViewInstance, type TextInputProps, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { introClock, introLogo } from '@/components/Intro';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CATS, type Model, type Plan, placeLine, spotTxt, whenStr, kmAway, kmBetween } from '@/lib/model';
@@ -131,7 +131,22 @@ export function Stepper({ value, label, min, max, onChange, unit }: { value: num
 /* Text fields are 16px or more (web/AGENTS.md: iOS zooms smaller ones, and they're hard to read). */
 /* error: red line with a warning icon, and a red border. ok: a green line with a tick ("Passwords match").
    right: something inside the box on the right (the show/hide button). below: more under the message line. */
-export function Field({ label, hint, error, ok, right, below, ...p }: TextInputProps & { label?: string; hint?: string; error?: string; ok?: string; right?: ReactNode; below?: ReactNode; ref?: Ref<TextInputInstance> }) {
+/* A step of sign-up just done, at the top of the next screen ("Phone number verified"): a green tick in a pill that
+   fades in, so it reads as a small win rather than small print. */
+export function Verified({ text }: { text: string }) {
+  const t = useTheme();
+  return (
+    <Animated.View entering={FadeIn.duration(350)} accessibilityRole="text" accessibilityLabel={text}
+      style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, backgroundColor: t.okbg, borderRadius: 99, paddingLeft: 10, paddingRight: 14, paddingVertical: 7, marginBottom: 18 }}>
+      <Feather name="check-circle" size={17} color={t.ok} />
+      <Text style={{ color: t.ok, fontWeight: '700', fontSize: 14.5 }}>{text}</Text>
+    </Animated.View>
+  );
+}
+
+/* `prefix` is fixed text inside the box before what you type, like the +91 of a phone number: always showing, never
+   part of the value, so nobody types it twice. */
+export function Field({ label, hint, error, ok, right, below, prefix, ...p }: TextInputProps & { label?: string; hint?: string; error?: string; ok?: string; right?: ReactNode; below?: ReactNode; prefix?: string; ref?: Ref<TextInputInstance> }) {
   const t = useTheme();
   const msg = error ? { text: error, color: t.bad, icon: 'alert-triangle' as const } : ok ? { text: ok, color: t.ok, icon: 'check-circle' as const } : null;
   return (
@@ -139,7 +154,13 @@ export function Field({ label, hint, error, ok, right, below, ...p }: TextInputP
       {label ? <Text style={[s.label, { color: t.ink }]}>{label}</Text> : null}
       <View>
         <TextInput placeholderTextColor={t.ph} accessibilityLabel={label} {...p}
-          style={[s.input, { backgroundColor: t.field, color: t.ink, borderColor: error ? t.bad : 'transparent' }, right ? { paddingRight: 52 } : null, p.multiline && { minHeight: 90, textAlignVertical: 'top' }, p.style]} />
+          style={[s.input, { backgroundColor: t.field, color: t.ink, borderColor: error ? t.bad : 'transparent' }, right ? { paddingRight: 52 } : null, prefix ? { paddingLeft: 20 + prefix.length * 10 + 14 } : null, p.multiline && { minHeight: 90, textAlignVertical: 'top' }, p.style]} />
+        {prefix ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{prefix}</Text>
+            <View style={{ width: 1, height: 22, backgroundColor: t.line }} />
+          </View>
+        ) : null}
         {right ? <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' }}>{right}</View> : null}
       </View>
       {msg ? (
