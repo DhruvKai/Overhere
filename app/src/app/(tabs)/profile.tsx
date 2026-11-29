@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { Header, HeaderIcon } from '@/components/Header';
 import { genderTxt, IntChips, PastRow, PersonRow, Ph, Stats, TimeChips } from '@/components/ProfileParts';
+import { ProfileRing } from '@/components/ProfileRing';
 import { ProgressBar, useProgress } from '@/components/SignupPage';
-import { Avatar, Btn, Card, H, Icon, P, TextLink, type IconName } from '@/components/ui';
+import { Btn, Card, H, Icon, P, TextLink, type IconName } from '@/components/ui';
 import { canRate, following, isVer, pastList, uname } from '@/lib/model';
 import { useModel, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -54,7 +55,8 @@ export default function Profile() {
         {/* photo; name, age, tick and gender; work and area; the three numbers beside it; then the bio */}
         <Card>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-            <Avatar m={m} id={m.me} size={72} />
+            {/* the ring shows how much of the profile is filled in; a tap opens what's next */}
+            <ProfileRing m={m} size={72} pct={pct} onPress={next?.[2]} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <H size={21}>{p.name}, {ageOf(p.dob)}</H>

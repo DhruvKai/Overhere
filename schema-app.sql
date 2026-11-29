@@ -551,6 +551,152 @@ create or replace function _t_next(hr int, mi int default 0) returns timestamptz
 create or replace function _t_at(d int, hr int, mi int default 0) returns timestamptz language sql stable as $$
   select ((((now() at time zone 'Asia/Kolkata')::date + d) + make_time(hr, mi, 0)) at time zone 'Asia/Kolkata') $$;
 
+/* When someone last opened the app or the website (app_state), for "Plans this weekend", which only goes to people who
+   haven't been on for 3 days. Before the first open after this was added, it counts from 'opens_since'. */
+create table if not exists app_opens (
+  user_id uuid primary key references profiles(id) on delete cascade,
+  at      timestamptz not null default now()
+);
+alter table app_opens enable row level security;
+revoke all on table app_opens from anon, authenticated;
+insert into app_meta (k, v) values ('opens_since', now()) on conflict (k) do nothing;
+
+/* "today at 9:30 PM", "tomorrow at 10:00 AM" or "Sat 05 Dec at 10:00 AM", India time */
+create or replace function _day_at(t timestamptz) returns text language sql stable as $$
+  select case (t at time zone 'Asia/Kolkata')::date - (now() at time zone 'Asia/Kolkata')::date
+           when 0 then 'today' when 1 then 'tomorrow' else to_char(t at time zone 'Asia/Kolkata', 'Dy DD Mon') end
+         || ' at ' || to_char(t at time zone 'Asia/Kolkata', 'FMHH12:MI AM') $$;
+
+/* A notification with a key, once: unlike _note on its own, nothing happens at all (no ping, so no refresh on the
+   person's phone) when they already have it. The timed ones below are checked every couple of minutes. */
+create or replace function _note_once(p_user uuid, p_kind text, p_title text, p_tag text, p_tone text, p_act uuid,
+                                      p_body text, p_flags text[], p_key text) returns void language plpgsql as $$
+begin
+  if exists (select 1 from notifications where user_id = p_user and key = p_key) then return; end if;
+  perform _note(p_user, p_kind, p_title, p_tag, p_tone, p_act, p_body, p_flags, p_key);
+end $$;
+
+/* Notifications that are due at a time rather than when someone does something, sent from _housekeeping, which pg_cron
+   runs every minute (below), so they arrive with the app closed. The first four used to be made only by an open app
+   or website (lib/reminders.ts, tick() in app.js), which still make them too: they share the keys, so each one is
+   only ever sent once. */
+create or replace function _timed_notes() returns void language plpgsql as $$
+declare a activities; x uuid; d text; r record; p record; sc int; nxt text; k text; n int;
+begin
+  /* plans you're hosting or going to: a day before, then 2 hours before */
+  for a in select * from activities where starts_at > now() and starts_at <= now() + interval '24 hours' loop
+    continue when _is_sample(a.host);
+    d := _short(a.description);
+    foreach x in array array[a.host] || _members(a.id) loop
+      if a.starts_at <= now() + interval '2 hours' then
+        perform _note_once(x, 'remind', 'Activity in 2 hours', 'Soon', 'warn', a.id,
+          format('"%s" starts at %s.', d, to_char(a.starts_at at time zone 'Asia/Kolkata', 'FMHH12:MI AM')), '{}', 'remind2:' || a.id);
+      elsif not exists (select 1 from notifications where user_id = x and key = 'remind2:' || a.id) then
+        perform _note_once(x, 'remind', 'Coming up', 'Within 24h', 'warn', a.id,
+          format('"%s" is %s, at %s.', d, _day_at(a.starts_at), split_part(a.venue, ',', 1)), '{}', 'remind24:' || a.id);
+      end if;
+    end loop;
+  end loop;
+
+  /* the safety check-in when a meetup with people in it starts, unless they already answered it in the app */
+  for a in select * from activities where starts_at <= now() and starts_at > now() - interval '3 hours' loop
+    continue when _is_sample(a.host) or cardinality(_members(a.id)) = 0;
+    foreach x in array array[a.host] || _members(a.id) loop
+      continue when (select state -> 'actf' -> a.id::text ->> 'arrive' from profiles where id = x) is not null;
+      perform _note_once(x, 'remind', 'Arrived safely?', 'Check in', 'warn', a.id,
+        format('"%s" is starting. Tap to confirm you arrived safely.', _short(a.description)), '{safe}', 'arrive:' || a.id);
+    end loop;
+  end loop;
+  /* ...and a nudge 30 minutes later if they haven't said they're OK */
+  for r in select n.user_id, n.act, ac.description, pr.state from notifications n
+           join activities ac on ac.id = n.act join profiles pr on pr.id = n.user_id
+           where n.key = 'arrive:' || n.act and n.created_at <= now() - interval '30 minutes' and n.created_at > now() - interval '3 hours' loop
+    continue when coalesce(r.state -> 'actf' -> r.act::text ->> 'arrive', '') = 'ok';
+    perform _note_once(r.user_id, 'remind', 'No reply yet', 'Safety', 'bad', r.act,
+      format('You haven''t confirmed you''re OK at "%s". Tap to answer or alert %s.', _short(r.description),
+             coalesce(nullif(trim(r.state -> 'trusted' ->> 'name'), ''), 'your trusted contact')), '{safe}', 'arrivenag:' || r.act);
+  end loop;
+
+  /* to the host: a request that's had no answer for 12 hours, or for 30 minutes when the plan is less than 3 hours away */
+  for r in select q.id, q.user_id, ac.id act, ac.host, ac.description from requests q join activities ac on ac.id = q.act
+           where q.status = 'pending' and ac.starts_at > now()
+             and (q.created_at <= now() - interval '12 hours'
+                  or (ac.starts_at <= now() + interval '3 hours' and q.created_at <= now() - interval '30 minutes')) loop
+    continue when _is_sample(r.host);
+    perform _note_once(r.host, 'req', 'Still waiting for an answer', 'Pending', 'warn', r.act,
+      format('%s is still waiting to hear about "%s". Accept or decline so they can make plans.', _name(r.user_id), _short(r.description)),
+      '{}', 'reqwait:' || r.id);
+  end loop;
+
+  /* to the host: a plan that starts within a day and nobody has joined (not one posted in the last 6 hours) */
+  for a in select * from activities where status = 'open' and starts_at > now() + interval '2 hours'
+           and starts_at <= now() + interval '24 hours' and created_at <= now() - interval '6 hours' loop
+    continue when _is_sample(a.host) or cardinality(_members(a.id)) > 0;
+    perform _note_once(a.host, 'update', 'No one has joined yet', 'Share it', 'info', a.id,
+      format('"%s" is %s and nobody has joined yet. Share it with friends or a group to find company.', _short(a.description), _day_at(a.starts_at)),
+      '{}', 'empty:' || a.id);
+  end loop;
+
+  /* Finish your profile: a day after signing up, and again on day 3, while the score (lib/signup.ts progressItems, the
+     same as the app's Profile) is under 100. It names the most useful thing left: the face check first. */
+  for p in select pr.id, pr.job, pr.bio, pr.photo, pr.photo2, pr.face, u.created_at joined, u.phone_confirmed_at, u.email_confirmed_at
+           from profiles pr join auth.users u on u.id = pr.id
+           where pr.onboarded and not pr.is_sample and pr.suspended_at is null
+             and u.created_at <= now() - interval '1 day' and u.created_at > now() - interval '4 days' loop
+    sc := 40 + case when p.phone_confirmed_at is not null then 10 else 0 end + case when p.email_confirmed_at is not null then 10 else 0 end
+         + case when trim(coalesce(p.job, '')) <> '' then 5 else 0 end + case when trim(coalesce(p.bio, '')) <> '' then 5 else 0 end
+         + case when p.photo is not null and p.photo2 is not null then 15 else 0 end + case when p.face then 15 else 0 end;
+    continue when sc >= 100;
+    k := case when p.joined > now() - interval '3 days' then 'profile:1' else 'profile:3' end;
+    nxt := case when not p.face then 'do the face check (+15%). You need it to post plans and ask to join'
+                when p.photo is null or p.photo2 is null then 'add two photos (+15%). Hosts are likelier to say yes when they can see you'
+                when p.phone_confirmed_at is null then 'add your phone number (+10%)'
+                when p.email_confirmed_at is null then 'add your email (+10%)'
+                when trim(coalesce(p.bio, '')) = '' then 'write a line about yourself (+5%)'
+                else 'add what you do (+5%)' end;
+    perform _note_once(p.id, 'update', 'Finish your profile', 'Profile', 'info', null,
+      format('Your profile is %s%% done. Next: %s.', sc, nxt), '{}', k);
+  end loop;
+
+  /* Plans this weekend: Thursday evening (6-9 pm India time), to people who haven't opened Overhere for 3 days, when
+     at least 2 plans near them are on from Friday evening to Sunday night. */
+  if extract(isodow from now() at time zone 'Asia/Kolkata') = 4 and extract(hour from now() at time zone 'Asia/Kolkata') between 18 and 20 then
+    k := 'weekend:' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD');
+    for p in select pr.id, pr.lat, pr.lng, pr.hood from profiles pr left join app_opens o on o.user_id = pr.id
+             where pr.onboarded and not pr.is_sample and pr.suspended_at is null
+               and coalesce(o.at, (select v from app_meta where app_meta.k = 'opens_since')) < now() - interval '3 days'
+               and not exists (select 1 from notifications nn where nn.user_id = pr.id and nn.key = k) loop
+      select count(*) into n from activities ac
+      where ac.status = 'open' and ac.host <> p.id and ac.starts_at >= _t_at(1, 17) and ac.starts_at < _t_at(4, 0)
+        and _eligible(ac, p.id) and _near(ac, p.lat, p.lng);
+      continue when n < 2;
+      perform _note_once(p.id, 'update', 'Plans this weekend', 'This weekend', 'acc', null,
+        format('%s plans near %s this weekend. Take a look and ask to join one.', n, split_part(p.hood, ',', 1)), '{}', k);
+    end loop;
+  end if;
+end $$;
+revoke all on function _timed_notes() from public, anon, authenticated;
+
+/* New plan from someone you follow, as soon as it's posted: to followers who could see it (near them, their audience,
+   no block). The app and website made this one only while open (checkNewPlans); same key, so it's sent once. */
+create or replace function _follow_note() returns trigger language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  if _is_sample(new.host) or new.starts_at <= now() then return null; end if;
+  for f in select pr.id, pr.lat, pr.lng from profiles pr
+           where pr.state -> 'following' ? new.host::text and pr.id <> new.host and pr.suspended_at is null loop
+    continue when not _eligible(new, f.id) or not _near(new, f.lat, f.lng);
+    perform _note_once(f.id, 'update', 'New plan from someone you follow', 'Following', 'info', new.id,
+      format('%s posted "%s" for %s.', _name(new.host), _short(new.description), _day_at(new.starts_at)), '{}', 'follow:' || new.id);
+  end loop;
+  return null;
+exception when others then
+  return null;
+end $$;
+drop trigger if exists activities_follow on activities;
+create trigger activities_follow after insert on activities for each row execute function _follow_note();
+revoke all on function _follow_note() from public, anon, authenticated;
+
 create or replace function _housekeeping() returns void language plpgsql as $$
 declare a activities; nid uuid; nxt timestamptz; step interval; n_step int; n_rem int;
 begin
@@ -599,6 +745,8 @@ begin
       '{check}', 'close:' || a.id || ':' || n_rem);
   end loop;
 
+  perform _timed_notes();
+
   /* A face check lasts 6 months (_face_valid). After that it's off until the person does it again (against the same
      two photos), and they're told why. */
   for nid in update profiles set face = false
@@ -611,6 +759,17 @@ begin
     and not exists (select 1 from profiles p where p.id = x.id)
     and not exists (select 1 from profile_presets pp where pp.email = lower(coalesce(x.email, '')));
 end $$;
+
+/* _housekeeping runs every minute from pg_cron (Supabase's scheduler), so plan reminders, the safety check-in and the
+   rest go out on time with every app closed. It still also runs when someone opens the app (app_state); either way it
+   does its work at most every 2 minutes. Skipped where pg_cron isn't installed (the PGlite tests). */
+do $cron$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron with schema pg_catalog;
+    perform cron.schedule('overhere-housekeeping', '* * * * *', 'select public._housekeeping()');
+  end if;
+end $cron$;
 
 create or replace function _seed_chat(p_act uuid) returns void language plpgsql as $$
 declare a activities; other uuid;
@@ -830,6 +989,9 @@ declare
   pick text; v_city text; v_auto boolean := false; v_lat float8; v_lng float8;
 begin
   perform _housekeeping();
+  /* when you last opened Overhere (app_opens), written at most every 10 minutes */
+  insert into app_opens (user_id, at) select u, now() where exists (select 1 from profiles where id = u)
+  on conflict (user_id) do update set at = excluded.at where app_opens.at < now() - interval '10 minutes';
 
   select * into prof from profiles where id = u;
   if not found then
@@ -1433,7 +1595,8 @@ begin
         'reporter', r.reporter, 'reporter_name', case when r.reporter is not null then _name(r.reporter) end,
         'target', r.target, 'target_name', case when r.target is not null then _name(r.target) end,
         'photo', t.photo, 'suspended', t.suspended_at is not null,
-        'act', r.act, 'plan', x.description, 'plan_at', _ms(x.starts_at),
+        'act', r.act, 'plan', x.description, 'plan_at', _ms(x.starts_at), 'msg', r.msg,
+        'chat_n', case when r.act is not null then (select count(*) from messages m where m.act = r.act) end,
         'past', (select jsonb_object_agg(q.status, q.c) from (select o.status, count(*) c from reports o
                  where o.target = r.target and o.status <> 'open' group by o.status) q))
       order by r.created_at), '[]')
@@ -1447,6 +1610,38 @@ begin
         'reason', r.reason, 'target_name', case when r.target is not null then _name(r.target) end, 'plan', x.description) h
       from reports r left join activities x on x.id = r.act where r.status <> 'open' and r.handled_at is not null
       order by r.handled_at desc limit 30) q));
+end $$;
+
+/* The group chat behind a report, for the Reports panel (addmin/), loaded only when the team opens it. For a report
+   about a plan or a message: that plan's chat. For a report about a person with no plan: the chats the person who
+   reported and the person reported were both in (host, or in the group at some point), the 3 most recent. Every
+   message (the last 500 of each chat) with its sender, and whether it was reported or sent by the person reported.
+   The privacy policy says the team may read a whole chat when something in it is reported. */
+create or replace function admin_report_chat(pass text, p_report uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare e text := _admin_err(pass); r reports; acts uuid[];
+begin
+  if e is not null then return jsonb_build_object('error', e); end if;
+  select * into r from reports where id = p_report;
+  if not found then return jsonb_build_object('error', 'That report is gone. Reload the dashboard.'); end if;
+  if r.act is not null then acts := array[r.act];
+  elsif r.target is not null and r.reporter is not null then
+    select coalesce(array_agg(id order by starts_at desc), '{}') into acts from (
+      select a.id, a.starts_at from activities a
+      where (a.host = r.reporter or exists (select 1 from requests q where q.act = a.id and q.user_id = r.reporter and q.status in ('accepted', 'left', 'removed')))
+        and (a.host = r.target or exists (select 1 from requests q where q.act = a.id and q.user_id = r.target and q.status in ('accepted', 'left', 'removed')))
+      order by a.starts_at desc limit 3) s;
+  else acts := '{}';
+  end if;
+  return jsonb_build_object('chats', (select coalesce(jsonb_agg(jsonb_build_object(
+      'act', a.id, 'plan', a.description, 'plan_at', _ms(a.starts_at), 'host', _name(a.host),
+      'msgs', (select coalesce(jsonb_agg(jsonb_build_object(
+          'id', m.id, 'at', _ms(m.created_at), 'from', m.sender, 'name', case when m.sender is not null then _name(m.sender) end,
+          'sys', m.sys, 'body', m.body, 'poll', m.poll,
+          'reported', exists (select 1 from reports o where o.msg = m.id),
+          'target', m.sender is not null and m.sender = r.target) order by m.created_at), '[]')
+        from (select * from messages where act = a.id order by created_at desc limit 500) m))
+      order by a.starts_at desc), '[]')
+    from activities a where a.id = any (acts)));
 end $$;
 
 /* The team's decision on the open reports about one person (or one plan), all closed together: dismissed (no action),
@@ -1540,8 +1735,10 @@ create or replace function _push_note() returns trigger language plpgsql securit
 declare msgs jsonb;
 begin
   if coalesce((select v from app_config where k = 'push'), 'off') <> 'on' then return null; end if;
+  -- priority 'high': without it Expo sends Android 'normal', which FCM holds back while the phone is idle or the app
+  -- is in the background, so notifications only turned up once the app was opened.
   select jsonb_agg(jsonb_build_object('to', t.token, 'title', new.title, 'body', new.body, 'sound', 'default',
-           'channelId', 'default', 'data', jsonb_build_object('act', new.act, 'chat', 'chat' = any (new.flags))))
+           'priority', 'high', 'channelId', 'default', 'data', jsonb_build_object('act', new.act, 'chat', 'chat' = any (new.flags), 'key', new.key)))
     into msgs from push_tokens t where t.user_id = new.user_id;
   if msgs is null then return null; end if;
   perform net.http_post(url := 'https://exp.host/--/api/v2/push/send', body := msgs,
@@ -1768,7 +1965,7 @@ do $$ declare f record; begin
              'edit_activity','cancel_activity','request_join','withdraw_request','decide_request','leave_activity','remove_member','send_message','vote',
              'relist_spot','record_attendance','noshow_reply',
              'rate_activity','report','block_user','unblock_user','add_notification','read_notifications','verify_simulated','set_photo',
-             'verify_precheck_service','verify_start_service','verify_finish_service','admin_reviews','admin_decide_review','admin_reports','admin_act_report','admin_lift_suspension',
+             'verify_precheck_service','verify_start_service','verify_finish_service','admin_reviews','admin_decide_review','admin_reports','admin_report_chat','admin_act_report','admin_lift_suspension',
              'admin_stats','log_event','send_feedback','delete_my_account','accept_terms','invite_info',
              'verify_alert_claim_service','face_frames_keep_service','otp_guard_check_service','otp_guard_fail_service','otp_guard_ok_service'))
   loop
@@ -1777,7 +1974,7 @@ do $$ declare f record; begin
     if f.proname in ('verify_precheck_service', 'verify_start_service', 'verify_finish_service', 'verify_alert_claim_service',
                      'face_frames_keep_service', 'otp_guard_check_service', 'otp_guard_fail_service', 'otp_guard_ok_service') then
       execute format('grant execute on function %s to service_role', f.sig);       -- Edge Functions only
-    elsif f.proname in ('admin_reviews', 'admin_decide_review', 'admin_stats', 'admin_reports', 'admin_act_report', 'admin_lift_suspension') then
+    elsif f.proname in ('admin_reviews', 'admin_decide_review', 'admin_stats', 'admin_reports', 'admin_report_chat', 'admin_act_report', 'admin_lift_suspension') then
       execute format('grant execute on function %s to anon, authenticated', f.sig); -- password checked inside
     elsif f.proname in ('log_event', 'send_feedback') then
       execute format('grant execute on function %s to anon, authenticated', f.sig); -- limited inside

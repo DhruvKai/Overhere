@@ -44,9 +44,19 @@ export async function forgetPush() {
   token = null;
 }
 
+/* Notifications that aren't about a plan open a screen of their own, by their key (_timed_notes in schema-app.sql):
+   "Finish your profile" opens Profile, "Plans this weekend" opens Discover. */
+export function keyScreen(key: string | null | undefined): '/profile' | '/discover' | null {
+  if (key?.startsWith('profile:')) return '/profile';
+  if (key?.startsWith('weekend:')) return '/discover';
+  return null;
+}
+
 /* Tapping a notification opens its plan, or its chat for a chat message (the same as tapping it in Updates). */
 export function openFromPush(r: Notifications.NotificationResponse | null) {
-  const d = r?.notification.request.content.data as { act?: string | null; chat?: boolean } | undefined;
+  const d = r?.notification.request.content.data as { act?: string | null; chat?: boolean; key?: string | null } | undefined;
+  const to = keyScreen(d?.key);
+  if (to) { router.navigate(to); return; }
   if (!d?.act) return;
   router.push({ pathname: d.chat ? '/chat/[id]' : '/plan/[id]', params: { id: d.act } });
 }

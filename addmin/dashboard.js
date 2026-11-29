@@ -79,29 +79,91 @@ async function fetchReports(){if(!REMOTE)return null;try{return await rpc('admin
 const URGENT=['Made me feel unsafe','Check-in: something went wrong'];
 const OUTCOME={dismissed:'dismissed',warned:'warned',suspended:'suspended'};
 const avatar=(ph,name)=>/^[0-9a-f-]{36}\/[0-9a-z]{16}\.jpg$/.test(ph||'')?`<img class="rvp" src="${esc(BASE+'/storage/v1/object/public/avatars/'+ph)}" alt="${esc(name)}" width="56" height="56">`:`<span class="rvp none" aria-hidden="true">${esc((name||'?')[0])}</span>`;
+/* What each report is about, from its reason and what it points at: a label on each one and the filters. */
+const KIND={message:'Message',profile:'Person',plan:'Plan',checkin:'Check-in',removed:'Removed by host',left:'Left the plan',noshow:'No-show'};
+const kindOf=r=>r.reason.startsWith('Removed: ')?'removed':r.reason.startsWith('Check-in:')?'checkin':r.reason.startsWith('Opted out')?'left'
+  :/no-show/i.test(r.reason)?'noshow':r.msg!=null||r.msg_text!=null?'message':r.target?'profile':'plan';
+const FILTERS=[['all','All'],['urgent','Urgent'],['message','Messages'],['profile','People'],['plan','Plans']];
+const SORTS=[['urgent','Most urgent first'],['oldest','Oldest waiting'],['most','Most reports']];
+let RF='all',RS='urgent';   // the Reports filter and sort, kept while the dashboard reloads
+const waited=ms=>{const m=(Date.now()-ms)/6e4,d=Math.round(m/1440);return m<60?`${Math.max(1,Math.round(m))} min`:m<1440?`${Math.round(m/60)} h`:`${d} day${d>1?'s':''}`};
 function reportsPanel(rp){
   if(!rp)return '';
   const groups=new Map();
   (rp.open||[]).forEach(r=>{const k=r.target||'act:'+r.act;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
-  const gs=[...groups.values()].sort((a,b)=>(b.some(r=>URGENT.includes(r.reason))-a.some(r=>URGENT.includes(r.reason)))||a[0].at-b[0].at);
+  const gs=[...groups.values()];
   const past=p=>{const e=Object.entries(p||{}).map(([k,v])=>`${OUTCOME[k]||k} ${+v}×`);return e.length?` · before: ${esc(e.join(', '))}`:''};
+  const count={all:gs.length,urgent:0,message:0,profile:0,plan:0};
   const open=gs.map((rs,i)=>{
     const f=rs[0],person=!!f.target,urgent=rs.some(r=>URGENT.includes(r.reason));
-    return `<div class="rg${urgent?' urgent':''}">
-      <div class="rv">${person?avatar(f.photo,f.target_name):''}<span class="who"><b>${esc(person?f.target_name:'A plan: '+(f.plan||'(gone)'))}</b>${urgent?' <span class="tagu">Urgent</span>':''}${f.suspended?' <span class="tagu">Suspended</span>':''}<br><span class="small mute">${rs.length} open report${rs.length>1?'s':''}${person?past(f.past):''}</span></span></div>
-      <ul class="rl">${rs.map(r=>`<li><b>${esc(r.reason)}</b> <span class="small mute">· ${esc(when(r.at))} · from ${esc(r.reporter_name||'someone')}${r.plan&&person?` · plan: ${esc(r.plan)}`:''}</span>${r.msg_text?`<div class="rq">“${esc(r.msg_text)}”</div>`:''}${r.note?`<div class="rn">${esc(r.note)}</div>`:''}</li>`).join('')}</ul>
+    const kinds=new Set(rs.map(kindOf)),who=new Set(rs.map(r=>r.reporter||r.id)).size,since=Math.min(...rs.map(r=>r.at));
+    /* which filters this box shows under */
+    const tags=['all',urgent&&'urgent',kinds.has('message')&&'message',person&&'profile',!person&&'plan'].filter(Boolean);
+    tags.slice(1).forEach(t=>count[t]++);
+    return `<div class="rg${urgent?' urgent':''}" data-f="${tags.join(' ')}" data-u="${urgent?1:0}" data-who="${who}" data-n="${rs.length}" data-at="${since}">
+      <div class="rv">${person?avatar(f.photo,f.target_name):''}<span class="who"><b>${esc(person?f.target_name:'A plan: '+(f.plan||'(gone)'))}</b>${urgent?' <span class="tagu">Urgent</span>':''}${f.suspended?' <span class="tagu">Suspended</span>':''}<br><span class="small mute">${rs.length} report${rs.length>1?'s':''} from ${who} ${who>1?'people':'person'} · waiting ${esc(waited(since))}${person?past(f.past):''}</span></span></div>
+      <ul class="rl">${rs.map((r,j)=>{
+        /* one chat button per plan in a box: several reports from the same chat share it */
+        const k=kindOf(r),chat=r.act&&rs.findIndex(x=>x.act===r.act)<j?'':r.act?(r.chat_n?`Show group chat (${+r.chat_n} message${r.chat_n>1?'s':''})`:''):(person&&r.reporter?'Show group chats they were both in':'');
+        return `<li><span class="rk">${esc(KIND[k])}</span> <b>${esc(r.reason.replace(/^(Removed|Check-in|Opted out): /,''))}</b> <span class="small mute">· ${esc(when(r.at))} · from ${esc(r.reporter_name||'someone')}${r.plan&&person?` · plan: ${esc(r.plan)}`:''}</span>${r.msg_text?`<div class="rq">“${esc(r.msg_text)}”</div>`:''}${r.note?`<div class="rn">${esc(r.note)}</div>`:''}${chat?`<div><button class="btn sec rcb" data-chat="${esc(r.id)}" data-label="${esc(chat)}" aria-expanded="false" aria-controls="ch-${esc(r.id)}">${esc(chat)}</button></div><div class="chats" id="ch-${esc(r.id)}" hidden></div>`:''}</li>`;
+      }).join('')}</ul>
       <label for="rpn${i}">${person?'Note (shown to them if you warn or suspend)':'Note (only for the team)'}</label>
       <textarea id="rpn${i}" class="rpn" maxlength="300" rows="2" placeholder="${person?'e.g. Messages to other members must stay respectful.':'What you found'}"></textarea>
       <div class="ra" data-ids="${esc(rs.map(r=>r.id).join(','))}" data-n="rpn${i}" data-who="${esc(person?f.target_name:'this plan')}">
         <button class="btn sec" data-ra="dismissed">${person?'Dismiss':'Mark reviewed'}</button>${person?`<button class="btn warnb" data-ra="warned">Warn</button>${f.suspended?'':'<button class="btn badb" data-ra="suspended">Suspend</button>'}`:''}</div></div>`;
   }).join('');
+  /* filters (with how many each shows) and the sort; they only show, hide and order the boxes, so a note being typed
+     or an open chat stays as it is */
+  const bar=gs.length>1?`<div class="rbar"><div class="rf" role="group" aria-label="Show">${FILTERS.map(([k,l])=>`<button type="button" class="chipb" data-rf="${k}" aria-pressed="${RF===k}"${count[k]?'':' disabled'}>${l} <span class="mute">${count[k]}</span></button>`).join('')}</div>
+    <label class="small rsl">Sort <select id="rsort" class="rsel">${SORTS.map(([k,l])=>`<option value="${k}"${RS===k?' selected':''}>${l}</option>`).join('')}</select></label></div>`:'';
   const sus=(rp.suspended||[]).map(p=>`<div class="rv">${avatar(p.photo,p.name)}<span class="who"><b>${esc(p.name)}</b> · since ${esc(when(p.since))}${p.note?`<br><span class="small mute">${esc(p.note)}</span>`:''}</span><button class="btn sec" data-lift="${esc(p.user)}" data-who="${esc(p.name)}">Lift suspension</button></div>`).join('');
   const done=(rp.handled||[]).map(h=>[when(h.at),h.target_name||('Plan: '+(h.plan||'?')),h.reason,OUTCOME[h.status]||h.status,h.note||'']);
   return panel('Reports',gs.length?`${gs.length} to review`:'nothing to review',
-    `<p class="small mute">Reports people sent about someone's profile, a chat message or a meetup. Each one is also emailed to the team. <b>Dismiss</b> closes them with no action. <b>Warn</b> sends the person a notice in Updates with your note. <b>Suspend</b> stops them posting, asking to join and sending messages, and hides their upcoming plans from new people; nothing of theirs is deleted, and you can lift it below. The people who reported get a thank-you that doesn't say what you decided.</p>`
-    +(gs.length?open:'<p class="empty">No open reports.</p>')
+    `<p class="small mute">Reports people sent about someone's profile, a chat message or a meetup. Each one is also emailed to the team. Open the group chat to see what led up to a report: the reported message is marked in red and the reported person's messages are tinted. <b>Dismiss</b> closes them with no action. <b>Warn</b> sends the person a notice in Updates with your note. <b>Suspend</b> stops them posting, asking to join and sending messages, and hides their upcoming plans from new people; nothing of theirs is deleted, and you can lift it below. The people who reported get a thank-you that doesn't say what you decided.</p>`
+    +(gs.length?bar+`<div id="rgs">${open}</div><p class="empty" id="rnone" hidden>Nothing here with this filter.</p>`:'<p class="empty">No open reports.</p>')
     +(sus?`<h3 class="rh">Suspended</h3>${sus}`:'')
     +(done.length?`<details><summary>Last ${done.length>1?done.length+' decisions':'decision'}</summary><table><thead><tr>${['When','About','Reason','Decision','Note'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${done.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`:''))+'<div style="height:16px"></div>';
+}
+/* Show the boxes the filter asks for, in the order the sort asks for. Most urgent: urgent reasons first, then more
+   different people reporting, then waiting longest. */
+function arrangeReports(){
+  const box=$('#rgs');if(!box)return;
+  const gs=[...box.children],n=g=>+g.dataset.n,at=g=>+g.dataset.at,u=g=>+g.dataset.u,who=g=>+g.dataset.who;
+  gs.sort(RS==='oldest'?(a,b)=>at(a)-at(b):RS==='most'?(a,b)=>n(b)-n(a)||at(a)-at(b):(a,b)=>u(b)-u(a)||who(b)-who(a)||at(a)-at(b));
+  gs.forEach(g=>{g.hidden=!g.dataset.f.split(' ').includes(RF);box.appendChild(g)});
+  $('#rnone').hidden=gs.some(g=>!g.hidden);
+  document.querySelectorAll('[data-rf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rf===RF)));
+}
+/* A report's group chat (admin_report_chat), loaded the first time it's opened: every message with who sent it and
+   when, the reported one marked, the reported person's tinted, and a switch to show only theirs. */
+function chatHtml(j){
+  if(j.error)return `<div class="err">${esc(j.error)}</div>`;
+  if(!j.chats?.length)return '<p class="small mute">No group chat to show: they were never in a plan together, or it was deleted.</p>';
+  return j.chats.map(c=>{
+    const ms=c.msgs||[],theirs=ms.filter(m=>m.target).length;
+    return `<div class="chat"><div class="chh"><b>${esc(c.plan)}</b> <span class="small mute">· ${esc(when(c.plan_at))} · hosted by ${esc(c.host)} · ${ms.length} message${ms.length===1?'':'s'}</span>
+      ${theirs?`<label class="small only"><input type="checkbox" data-only> Only their messages (${theirs})</label>`:''}</div>
+      <div class="cl" tabindex="0" aria-label="Group chat for ${esc(c.plan)}">${ms.length?ms.map(m=>m.sys
+        ?`<div class="cm sys">${esc(m.body)} · ${esc(when(m.at))}</div>`
+        :`<div class="cm${m.target?' tg':''}${m.reported?' rep':''}"><span class="cn">${esc(m.name||'Deleted account')}</span> <span class="small mute">${esc(when(m.at))}</span>${m.reported?' <span class="tagu">Reported</span>':''}<div>${esc(m.body)}</div>${m.poll?`<div class="small mute">Poll: ${esc(m.poll.q)} (${esc((m.poll.opts||[]).map(o=>o&&o.t!=null?o.t:o).join(' / '))})</div>`:''}</div>`).join(''):'<p class="small mute">No messages.</p>'}</div></div>`;
+  }).join('');
+}
+function wireReports(){
+  document.querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>{RF=b.dataset.rf;arrangeReports()});
+  const so=$('#rsort');if(so)so.onchange=()=>{RS=so.value;arrangeReports()};
+  arrangeReports();
+  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=async()=>{
+    const box=$('#ch-'+b.dataset.chat),opening=box.hidden;
+    box.hidden=!opening;b.setAttribute('aria-expanded',String(opening));
+    b.textContent=opening?'Hide group chat':b.dataset.label;
+    if(!opening||box.dataset.done)return;
+    box.innerHTML='<p class="small mute">Loading the chat…</p>';
+    let j;try{j=await rpc('admin_report_chat',{pass:PASS,p_report:b.dataset.chat})}catch(e){j={error:e.message}}
+    box.innerHTML=chatHtml(j);if(!j.error)box.dataset.done='1';
+    /* open at the reported message, with a few lines of what came before it showing; otherwise at the end */
+    box.querySelectorAll('.cl').forEach(cl=>{const r=cl.querySelector('.rep');cl.scrollTop=r?Math.max(0,r.offsetTop-cl.offsetTop-90):cl.scrollHeight});
+    box.querySelectorAll('[data-only]').forEach(x=>x.onchange=()=>x.closest('.chat').querySelector('.cl').classList.toggle('only',x.checked));
+  });
 }
 
 /* Same totals, worked out from data saved in this browser when Supabase is not connected. */
@@ -202,6 +264,7 @@ function view(st,rv,fr,rp){
     try{await rpc('admin_lift_suspension',{pass:PASS,p_user:b.dataset.lift});load()}
     catch(e){b.disabled=false;alert(e.message)}
   });
+  wireReports();
   const lk=$('#lock');if(lk)lk.onclick=()=>{PASS='';login()};
 }
 function login(err){

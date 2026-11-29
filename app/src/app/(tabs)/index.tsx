@@ -35,7 +35,7 @@ export default function Swipe() {
   return (
     <View style={{ flex: 1 }}>
       {/* one short line (logo, city, bell) so the card gets the room */}
-      <Header title="This week" logo where slim />
+      <Header title="This week" logo where slim tour />
       <View style={{ paddingHorizontal: 16 }}><CityNote /><LockedNote /><FeedbackCard /></View>
       {cards.length ? (
         <View style={{ flex: 1, paddingHorizontal: 14, paddingBottom: 12 }}>

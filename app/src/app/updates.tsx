@@ -6,6 +6,7 @@ import { Sheet } from '@/components/Sheet';
 import { Badge, Btn, Empty, H, Icon, P, TextLink, type IconName } from '@/components/ui';
 import { api } from '@/lib/api';
 import { ago, noteSeen, nowOf, trustedOf, type Note, type Plan } from '@/lib/model';
+import { keyScreen } from '@/lib/push';
 import { actfOf } from '@/lib/reminders';
 import { useModel, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -38,9 +39,12 @@ export default function Updates() {
 
   const open = (n: Note) => {
     if (!n.read) api.readNotifications([n.id]).then(refresh, () => {});
+    const to = keyScreen(n.key);
+    if (to) return router.navigate(to);
     const a = n.act ? m.acts.find(x => x.id === n.act) : undefined;
     if (!a) return;
-    if (n.flags.includes('safe') && actfOf(m)[a.id]?.arrive === 'asked') return setSafe(a);
+    /* a check-in not answered yet, whether the app asked or the database did (it sends them with the app closed) */
+    if (n.flags.includes('safe') && actfOf(m)[a.id]?.arrive !== 'ok') return setSafe(a);
     if (n.flags.includes('chat') && m.chats[a.id]?.length) return router.push({ pathname: '/chat/[id]', params: { id: a.id } });
     if (n.flags.includes('check') && !m.ratings[a.id]) return router.push({ pathname: '/rate/[id]', params: { id: a.id } });
     router.push({ pathname: '/plan/[id]', params: { id: a.id } });

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MicroAsk } from '@/components/Feedback';
 import { Avatar, Btn, Empty, Icon } from '@/components/ui';
 import { TermsPrompt } from '@/components/TermsPrompt';
+import { Tour, TourTab, useTourSpot } from '@/components/Tour';
 import { askedOf, FB_TICK, FB_TIME, fbOpen } from '@/lib/feedback';
 import { column } from '@/lib/layout';
 import { nowOf } from '@/lib/model';
@@ -74,21 +75,13 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
       }}>
         <Tabs.Screen name="index" options={{ title: 'Swipe', tabBarIcon: icon('layers') }} />
-        <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass') }} />
+        <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass'), tabBarButton: p => <TourTab spot="discover" {...p} /> }} />
         {/* Post sits in the middle: a round green + button that opens the post screen, not a tab */}
         <Tabs.Screen name="new" options={{
           title: 'Post',
-          tabBarButton: () => (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Post a plan" onPress={() => router.push('/post')}
-                style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.acc,
-                  opacity: pressed ? 0.85 : 1, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 })}>
-                <Icon name="plus" size={26} color={t.onAcc} />
-              </Pressable>
-            </View>
-          ),
+          tabBarButton: () => <PostButton />,
         }} />
-        <Tabs.Screen name="plans" options={{ title: 'My plans', tabBarIcon: icon('message-circle') }} />
+        <Tabs.Screen name="plans" options={{ title: 'My plans', tabBarIcon: icon('message-circle'), tabBarButton: p => <TourTab spot="plans" {...p} /> }} />
         {/* your own photo, about the size of the other icons and labelled like them so the row lines up, ringed in green
             while you're on it */}
         <Tabs.Screen name="profile" options={{
@@ -102,6 +95,22 @@ export default function TabLayout() {
       </Tabs>
       <MicroAsk />
       <TermsPrompt />
+      <Tour />
     </>
+  );
+}
+
+/* Post sits in the middle of the tab bar: a round green + that opens the post screen. The first-time tour points at it. */
+function PostButton() {
+  const t = useTheme();
+  const ref = useTourSpot('post');
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable ref={ref} accessibilityRole="button" accessibilityLabel="Post a plan" onPress={() => router.push('/post')}
+        style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.acc,
+          opacity: pressed ? 0.85 : 1, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 })}>
+        <Icon name="plus" size={26} color={t.onAcc} />
+      </Pressable>
+    </View>
   );
 }

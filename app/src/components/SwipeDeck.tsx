@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { planHref, useGrow } from '@/components/Grow';
+import { useTourSpot } from '@/components/Tour';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -47,6 +48,9 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
      the deck's space, which never moves and which the card fills exactly at rest, so it's right even mid-swipe. */
   const grow = useGrow();
   const deckBox = useRef<ViewInstance>(null);
+  /* the first-time tour points at the card and the join button (components/Tour.tsx) */
+  useTourSpot('card', deckBox);
+  const joinBtn = useTourSpot('join');
   const openTop = () => { if (top) grow.open(deckBox, { id: top.id, radius: R + 4 }, grown => router.push(planHref(top.id, grown))); };
 
   /* .set()/.get() rather than .value, so the React Compiler can see what changes */
@@ -131,7 +135,7 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
             <Pressable accessibilityRole="button" accessibilityLabel="Details" onPress={openTop} style={({ pressed }) => [s.round, s.small, pressed && s.pressed]}>
               <Icon name="info" size={20} color="#fff" />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Request to join" onPress={() => tap('right')} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
+            <Pressable ref={joinBtn} accessibilityRole="button" accessibilityLabel="Request to join" onPress={() => tap('right')} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
               <Icon name="heart" size={25} color={t.onAcc} />
             </Pressable>
           </View>
