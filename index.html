@@ -181,13 +181,18 @@ h2{font-size:clamp(38px,5.6vw,88px);line-height:.95;letter-spacing:-.05em;font-w
 /* how it works: a full-width tinted band, words left, demo right */
 .howband{background:var(--band)}
 .how{display:grid;grid-template-columns:1fr 1fr;gap:var(--g);align-items:center}
-.steps{list-style:none;margin:32px 0;padding:0;display:grid;gap:6px}
+.steps{list-style:none;margin:0 0 32px;padding:0;display:grid;gap:6px}
 .steps li{display:flex;align-items:center;gap:18px;font-size:clamp(22px,2.4vw,34px);font-weight:700;letter-spacing:-.03em;line-height:1.15;padding:18px 20px;background:color-mix(in srgb,var(--card) 70%,transparent);border-radius:12px}
 .steps li span{flex:0 0 auto;width:36px;height:36px;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;letter-spacing:0;display:inline-flex;align-items:center;justify-content:center}
+/* photos that show what the words say (the same two as the app's welcome pages 2 and 3, from Pexels, no credit needed) */
+.shot{width:100%;height:auto;object-fit:cover;border-radius:var(--r);background:var(--card)}
+.how .shot{aspect-ratio:7/2;object-position:50% 22%;margin:28px 0}
 @media(max-width:900px){.how{grid-template-columns:1fr;gap:44px}}
+@media(max-width:560px){.how .shot{aspect-ratio:5/2}}
 
 /* safety: heading left, four statements right */
 .safety{display:grid;grid-template-columns:5fr 7fr;gap:var(--g)}
+.safety .shot{aspect-ratio:5/2;object-position:50% 45%;margin-top:28px}
 .safe{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .safe div{background:var(--card);border-radius:var(--r);padding:26px;display:flex;flex-direction:column;justify-content:space-between;gap:36px;min-height:180px}
 .safe .i{font-size:30px;color:var(--acc)}
@@ -350,6 +355,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   <div class="wrap how rv">
     <div>
       <h2 id="h_how">Swipe right.<br>Show up.</h2>
+      <img class="shot" src="img/people/browse.webp" alt="Someone looking through plans on their phone" width="1200" height="800" loading="lazy">
       <ol class="steps">
         <li><span>1</span>Post a plan</li>
         <li><span>2</span>People ask to join</li>
@@ -426,7 +432,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 </section>
 
 <section class="wrap safety" id="safety" aria-labelledby="h_safe">
-  <div><h2 id="h_safe">Real people.<br>Small groups.</h2><p class="sub">Public places, up to 10 people, and the host says yes to everyone.</p></div>
+  <div><h2 id="h_safe">Real people.<br>Small groups.</h2><p class="sub">Public places, up to 10 people, and the host says yes to everyone.</p>
+    <img class="shot" src="img/people/cafegroup.webp" alt="Friends playing a card game over coffee at a café table" width="1200" height="800" loading="lazy"></div>
   <div class="safe rv">
     <div><svg class="i"><use href="#i-scan-face"/></svg><b>Everyone does a live face check</b></div>
     <div><svg class="i"><use href="#i-user-check"/></svg><b>Hosts approve every request</b></div>
