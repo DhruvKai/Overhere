@@ -17,10 +17,12 @@ async function call(body){
 
 /* ---------- checks: the same rules and words as supabase/functions/waitlist/index.ts ---------- */
 const tidy=id=>$(id).value.normalize('NFC').replace(/\s+/g,' ').trim();
+const PLACE=/^[\p{L}\p{N}][\p{L}\p{M}\p{N}‌‍ '‘’.,()\/&#:–—-]*$/u,TWICE=/(['‘’-])\1/;
 const CHECKS={
-  first_name:()=>{const v=tidy('first_name');return !v?'Please enter your first name.':!/^\p{L}[\p{L}\p{M}‌‍ '’.-]*$/u.test(v)||/\.\p{L}{2}/u.test(v)?'Please use letters only for your first name.':''},
-  email:()=>/^[^\s@<>"(),:;\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(tidy('email'))?'':'Please enter a valid email address.',
-  city:()=>{const v=tidy('city');return v.length>1&&/\p{L}/u.test(v)?'':'Please add your city so we know when to invite you.'},
+  first_name:()=>{const v=tidy('first_name');return !v?'Please enter your first name.':!/^\p{L}[\p{L}\p{M}‌‍ '’.-]*$/u.test(v)||TWICE.test(v)||/\.\p{L}{2}/u.test(v)?'Please use letters only for your first name.':''},
+  email:()=>/^[a-z0-9_](?:[a-z0-9_'+&-]|\.(?![.@])){0,63}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i.test(tidy('email'))?'':'Please enter a valid email address.',
+  city:()=>{const v=tidy('city');return v.length<2||!/\p{L}/u.test(v)?'Please add your city so we know when to invite you.':!PLACE.test(v)||TWICE.test(v)?'Please use letters, numbers and simple punctuation for your city.':''},
+  area:()=>{const v=tidy('area');return v&&(!PLACE.test(v)||TWICE.test(v))?'Please use letters, numbers and simple punctuation for your area.':''},
   age_ok:()=>$('age_ok').checked?'':"Please confirm you're 18 or older to join.",
   privacy_ok:()=>$('privacy_ok').checked?'':'Please agree to the Privacy Policy to join.',
 };

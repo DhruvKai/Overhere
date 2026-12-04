@@ -15,7 +15,13 @@ const FROM = Deno.env.get('WAITLIST_FROM') ?? 'Overhere <hello@mail.overhere.soc
 const PAGE = Deno.env.get('WAITLIST_URL') ?? 'https://overhere.social/waitlist';
 const SOURCES = ['instagram', 'linkedin', 'reddit', 'threads', 'friend', 'other'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^\s@<>"(),:;\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+// Every field allows only the characters it needs, so markup, code, spreadsheet formulas and invisible or look-alike
+// characters are refused here. Nothing relies on that alone: the database gets values, never SQL text, and the emails and
+// the dashboard escape what they show.
+const EMAIL = /^[a-z0-9_](?:[a-z0-9_'+&-]|\.(?![.@])){0,63}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
+// a city or an area, in any script: "Sector 21-B, Phase 2 (near gate #4)"
+const PLACE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}‌‍ '‘’.,()\/&#:–—-]*$/u;
+const TWICE = /(['‘’-])\1/; // "--" or "''"
 // Letters of any script. A name goes into an email to an address nobody has confirmed yet, so nothing that a mail app
 // would turn into a link ("win.example.com") may pass.
 const NAME = /^\p{L}[\p{L}\p{M}‌‍ '’.-]*$/u;
@@ -29,10 +35,12 @@ function check(b: Record<string, unknown>) {
   const first_name = line(b.first_name), email = line(b.email).toLowerCase(), city = line(b.city), area = line(b.area);
   const bad = (field: string, error: string) => ({ field, error });
   if (!first_name) return bad('first_name', 'Please enter your first name.');
-  if (length(first_name) > 40 || !NAME.test(first_name) || /\.\p{L}{2}/u.test(first_name)) return bad('first_name', 'Please use letters only for your first name.');
+  if (length(first_name) > 40 || !NAME.test(first_name) || TWICE.test(first_name) || /\.\p{L}{2}/u.test(first_name)) return bad('first_name', 'Please use letters only for your first name.');
   if (email.length > 120 || !EMAIL.test(email)) return bad('email', 'Please enter a valid email address.');
   if (length(city) < 2 || length(city) > 60 || !/\p{L}/u.test(city)) return bad('city', 'Please add your city so we know when to invite you.');
+  if (!PLACE.test(city) || TWICE.test(city)) return bad('city', 'Please use letters, numbers and simple punctuation for your city.');
   if (length(area) > 80) return bad('area', 'Please use 80 characters or fewer for your area.');
+  if (area && (!PLACE.test(area) || TWICE.test(area))) return bad('area', 'Please use letters, numbers and simple punctuation for your area.');
   if (b.source != null && b.source !== '' && !SOURCES.includes(b.source as string)) return bad('source', 'Please pick one of the options.');
   if (b.age_ok !== true) return bad('age_ok', "Please confirm you're 18 or older to join.");
   if (b.privacy_ok !== true) return bad('privacy_ok', 'Please agree to the Privacy Policy to join.');
