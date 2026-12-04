@@ -1909,6 +1909,79 @@ create or replace function otp_guard_ok_service(p_hash text) returns void
 language sql security definer set search_path = public as $$
   update otp_guard set fails = 0, window_start = null, updated_at = now() where phone_hash = p_hash $$;
 
+/* The waitlist (overhere.social/waitlist). Only the "waitlist" Edge Function reaches it: it checks the form and the
+   CAPTCHA, calls these, and sends the two emails: "Confirm my place" after the form, and "you're on the waitlist" after
+   that click, which sets confirmed_at. The dashboard shows and exports the list (admin_waitlist). */
+create table if not exists waitlist (
+  id           uuid primary key default gen_random_uuid(),
+  created_at   timestamptz not null default now(),
+  first_name   text not null check (char_length(first_name) between 1 and 40),
+  email        text not null unique check (email = lower(email) and char_length(email) between 5 and 120 and email like '%_@_%._%'),
+  city         text not null check (char_length(city) between 2 and 60),
+  area         text check (char_length(area) between 1 and 80),
+  source       text check (source in ('instagram','linkedin','reddit','threads','friend','other')),
+  age_ok       boolean not null check (age_ok),
+  privacy_ok   boolean not null check (privacy_ok),
+  confirmed_at timestamptz,
+  token        uuid not null unique default gen_random_uuid(),   -- in the email's confirm link
+  sends        int not null default 0,                           -- "Confirm my place" emails in the current day
+  last_sent_at timestamptz,
+  welcomed_at  timestamptz                                       -- when the "you're on the waitlist" email went
+);
+create index if not exists waitlist_created_idx on waitlist (created_at);
+alter table waitlist enable row level security;
+revoke all on table waitlist from anon, authenticated;
+
+/* Joins, or joins again with the same email: until it's confirmed, the newer answers replace the older ones.
+   {send}: whether to email now. At most one email a minute and five a day to an address, whoever types it in. */
+create or replace function waitlist_join_service(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare w waitlist; em text := lower(p->>'email'); go boolean;
+begin
+  if not exists (select 1 from waitlist where email = em)
+     and (select count(*) from waitlist where created_at > now() - interval '1 hour') >= 500 then
+    return jsonb_build_object('busy', true);
+  end if;
+  insert into waitlist (first_name, email, city, area, source, age_ok, privacy_ok)
+  values (p->>'first_name', em, p->>'city', p->>'area', p->>'source', (p->>'age_ok')::boolean, (p->>'privacy_ok')::boolean)
+  on conflict (email) do update set first_name = excluded.first_name, city = excluded.city, area = excluded.area, source = excluded.source
+    where waitlist.confirmed_at is null;
+  select * into w from waitlist where email = em for update;
+  if w.last_sent_at < now() - interval '1 day' then w.sends := 0; end if;
+  go := w.sends < 5 and (w.last_sent_at is null or w.last_sent_at < now() - interval '1 minute');
+  if go then update waitlist set sends = w.sends + 1, last_sent_at = now() where id = w.id; end if;
+  return jsonb_build_object('send', go, 'token', w.token, 'first_name', w.first_name);
+end $$;
+
+/* An email didn't go out: the next try doesn't have to wait. p_mail: 'confirm' (the first one) or 'welcome'. */
+create or replace function waitlist_unsent_service(p_token uuid, p_mail text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_mail = 'welcome' then update waitlist set welcomed_at = null where token = p_token;
+  else update waitlist set sends = greatest(sends - 1, 0), last_sent_at = null where token = p_token; end if;
+end $$;
+
+/* The link was clicked. {send}: the "you're on the waitlist" email hasn't gone yet (it goes once). */
+create or replace function waitlist_confirm_service(p_token uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare w waitlist;
+begin
+  select * into w from waitlist where token = p_token for update;
+  if w.id is null then return jsonb_build_object('ok', false); end if;
+  update waitlist set confirmed_at = coalesce(confirmed_at, now()), welcomed_at = coalesce(welcomed_at, now()) where id = w.id;
+  return jsonb_build_object('ok', true, 'first_name', w.first_name, 'email', w.email, 'send', w.welcomed_at is null);
+end $$;
+
+/* The dashboard's Waitlist panel and its export. */
+create or replace function admin_waitlist(pass text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare e text := _admin_err(pass);
+begin
+  if e is not null then return jsonb_build_object('error', e); end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('first_name', first_name, 'email', email, 'city', city, 'area', area, 'source', source,
+                                      'age_ok', age_ok, 'privacy_ok', privacy_ok, 'at', _ms(created_at), 'confirmed', _ms(confirmed_at))
+                                    order by created_at desc), '[]') from waitlist);
+end $$;
+
 create or replace function log_event(p_session uuid, p_name text, p_props jsonb default '{}') returns void
 language plpgsql security definer set search_path = public as $$
 declare u uuid := auth.uid();
@@ -1966,15 +2039,17 @@ do $$ declare f record; begin
              'relist_spot','record_attendance','noshow_reply',
              'rate_activity','report','block_user','unblock_user','add_notification','read_notifications','verify_simulated','set_photo',
              'verify_precheck_service','verify_start_service','verify_finish_service','admin_reviews','admin_decide_review','admin_reports','admin_report_chat','admin_act_report','admin_lift_suspension',
-             'admin_stats','log_event','send_feedback','delete_my_account','accept_terms','invite_info',
-             'verify_alert_claim_service','face_frames_keep_service','otp_guard_check_service','otp_guard_fail_service','otp_guard_ok_service'))
+             'admin_waitlist','admin_stats','log_event','send_feedback','delete_my_account','accept_terms','invite_info',
+             'verify_alert_claim_service','face_frames_keep_service','otp_guard_check_service','otp_guard_fail_service','otp_guard_ok_service',
+             'waitlist_join_service','waitlist_unsent_service','waitlist_confirm_service'))
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('alter function %s set search_path = public', f.sig);
     if f.proname in ('verify_precheck_service', 'verify_start_service', 'verify_finish_service', 'verify_alert_claim_service',
-                     'face_frames_keep_service', 'otp_guard_check_service', 'otp_guard_fail_service', 'otp_guard_ok_service') then
+                     'face_frames_keep_service', 'otp_guard_check_service', 'otp_guard_fail_service', 'otp_guard_ok_service',
+                     'waitlist_join_service', 'waitlist_unsent_service', 'waitlist_confirm_service') then
       execute format('grant execute on function %s to service_role', f.sig);       -- Edge Functions only
-    elsif f.proname in ('admin_reviews', 'admin_decide_review', 'admin_stats', 'admin_reports', 'admin_report_chat', 'admin_act_report', 'admin_lift_suspension') then
+    elsif f.proname in ('admin_reviews', 'admin_decide_review', 'admin_stats', 'admin_reports', 'admin_report_chat', 'admin_act_report', 'admin_lift_suspension', 'admin_waitlist') then
       execute format('grant execute on function %s to anon, authenticated', f.sig); -- password checked inside
     elsif f.proname in ('log_event', 'send_feedback') then
       execute format('grant execute on function %s to anon, authenticated', f.sig); -- limited inside

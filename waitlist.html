@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join the Overhere waitlist</title>
+<meta name="description" content="Small plans near you, with people who want to go too. Join the waitlist and we'll email you when your zone opens.">
+<meta property="og:title" content="Join the Overhere waitlist">
+<meta property="og:description" content="Small plans near you, with people who want to go too. We'll email you when your zone opens.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://overhere.social/waitlist">
+<meta property="og:image" content="https://overhere.social/img/people/guitar.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#3F7D4E">
+<link rel="canonical" href="https://overhere.social/waitlist">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="head.js" data-manifest="manifest.webmanifest"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* the home page's colours (index.html) */
+:root{--bg:#F5F0E6;--card:#FFFDF8;--ink:#1A1A1A;--mute:#5F5F5F;--line:#E7DFCF;--field:#EFE8DA;--edge:#8F8773;--acc:#3F7D4E;--acch:#336842;--acc2:#E7F0E1;--accink:#2E6139;--bad:#B91C1C;--chip:#fff;--btn:#3F7D4E;--btnh:#336842;--ph:#6E685D;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130F;--card:#201D18;--ink:#F2EDE4;--mute:#A9A294;--line:#34302A;--field:#2A2620;--edge:#7C7565;--acc:#4A8F5B;--acch:#5AA06B;--acc2:#1F3325;--accink:#9FD3AA;--bad:#F87171;--chip:#26221C;--ph:#A09888;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130F;--card:#201D18;--ink:#F2EDE4;--mute:#A9A294;--line:#34302A;--field:#2A2620;--edge:#7C7565;--acc:#4A8F5B;--acch:#5AA06B;--acc2:#1F3325;--accink:#9FD3AA;--bad:#F87171;--chip:#26221C;--ph:#A09888;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit}
+/* iOS zooms the page into any field under 16px when it is focused (AGENTS.md) */
+@media (pointer:coarse),(any-pointer:coarse){input,select,textarea{font-size:16px}}
+[hidden]{display:none!important}
+a{color:var(--accink)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:2px}
+
+/* photo on the left, form on the right; on a phone the photo is a band on top */
+.page{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:100vh;min-height:100svh}
+.photo{position:sticky;top:0;height:100vh;height:100svh;color:#fff;background:#14110D;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,2.4vw,36px)}
+.photo>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:56% 50%;z-index:-2}
+.photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,7,.5) 0,rgba(12,10,7,0) 24%,rgba(12,10,7,.1) 45%,rgba(12,10,7,.86) 100%)}
+.logo{align-self:flex-start;display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:21px;letter-spacing:-.035em;text-shadow:0 1px 14px rgba(0,0,0,.45)}
+.logo img{width:34px;height:34px;border-radius:10px}
+.photo h1{font-size:clamp(40px,5.2vw,84px);line-height:.95;letter-spacing:-.05em;font-weight:800;margin:0 0 16px;text-wrap:balance}
+.photo h1 em{font-style:normal;color:#B8E0BF}
+.photo p{margin:0;font-size:clamp(16px,1.3vw,19px);color:rgba(255,255,255,.9);max-width:26em}
+.side{display:flex;flex-direction:column;padding:clamp(28px,4vw,56px) clamp(20px,4vw,64px) 24px}
+main{width:100%;max-width:480px;margin:auto}
+h2{font-size:30px;line-height:1.15;letter-spacing:-.03em;font-weight:800;margin:0 0 6px;text-wrap:balance}
+h2:focus{outline:none}
+.s{color:var(--mute);margin:0 0 26px}
+
+.f{margin:0 0 20px}
+.f>label,legend{display:block;font-size:14.5px;font-weight:600;margin:0 0 7px;padding:0}
+.opt{font-weight:400;color:var(--mute)}
+.f input{display:block;width:100%;height:50px;padding:0 15px;border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.f input::placeholder{color:var(--ph);opacity:1}
+.f input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
+[aria-invalid="true"]{border-color:var(--bad)!important}
+.hint{font-size:13.5px;color:var(--mute);margin:7px 0 0}
+.err{font-size:14px;font-weight:500;color:var(--bad);margin:7px 0 0}
+.err:empty{display:none}
+fieldset{border:0;padding:0;margin:0 0 24px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:99px;background:var(--card);font-size:15px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.chips input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.chips label:has(input:checked){border-color:var(--acc);background:var(--acc2);color:var(--accink);font-weight:600}
+.chips label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:2px}
+.tick{margin:0 0 4px}
+.tick label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.tick input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--btn)}
+.tick .err{margin:0 0 8px 34px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:0;background:var(--btn);color:#fff;font-weight:700;padding:0 26px;border-radius:12px;cursor:pointer;text-decoration:none;transition:background .15s,transform .15s}
+.btn:hover{background:var(--btnh)}.btn:active{transform:scale(.985)}
+.btn.wide{width:100%;margin-top:20px}
+.btn[aria-disabled="true"]{opacity:.75;cursor:progress;transform:none}
+.btn[aria-disabled="true"]::before{content:"";width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+#form_err{margin:14px 0 0;text-align:center}
+
+.done .badge{width:64px;height:64px;border-radius:50%;background:var(--acc2);color:var(--accink);display:flex;align-items:center;justify-content:center;margin:0 0 22px}
+.badge svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.done h2{font-size:clamp(32px,3.4vw,42px);margin-bottom:12px;overflow-wrap:anywhere}
+.done p{margin:0 0 16px;font-size:17px}
+.done .small{font-size:14.5px;color:var(--mute);border-top:1px solid var(--line);padding-top:18px;margin-top:26px;overflow-wrap:anywhere}
+.link{border:0;background:none;padding:0;color:var(--accink);font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.link:disabled{color:var(--mute);text-decoration:none;cursor:default}
+footer{width:100%;max-width:480px;margin:36px auto 0;font-size:13.5px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px}
+footer a{color:inherit}
+
+/* Cloudflare's box: empty unless it wants a tap */
+#cf_box{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;pointer-events:none}
+#cf_box.show{pointer-events:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+
+@media (max-width:860px){
+  .page{display:block}
+  /* the words sit under the faces: the photo fills the top and fades into the dark band below it */
+  .photo{position:relative;height:auto;min-height:clamp(350px,92vw,560px);padding:16px 20px 22px}
+  .photo>img{height:74%;object-position:50% 40%}
+  .photo::after{background:linear-gradient(180deg,rgba(20,17,13,.5) 0,rgba(20,17,13,0) 26%,rgba(20,17,13,0) 42%,#14110D 74%)}
+  .photo h1{font-size:clamp(36px,10.5vw,56px);margin-bottom:10px}
+  .side{padding:28px 20px 24px}
+}
+@media (prefers-reduced-motion:no-preference){.in{animation:in .5s cubic-bezier(.16,1,.3,1) both}}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.btn,.f input,.chips label{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="photo">
+    <img src="img/people/guitar.webp" alt="" width="1600" height="1067" fetchpriority="high">
+    <a class="logo" href="./"><img src="icon.svg" alt="" width="34" height="34">Overhere</a>
+    <div><h1>Go out.<br>Meet <em>your people.</em></h1><p>Small plans near you, with people who want to go too.</p></div>
+  </header>
+
+  <div class="side">
+    <main>
+      <section id="v_form">
+        <h2>Join the waitlist</h2>
+        <p class="s">We'll email you when your zone opens.</p>
+        <noscript><p class="err">This form needs JavaScript. Please turn it on, or email admin@overhere.social to join.</p></noscript>
+        <form id="f" novalidate>
+          <div class="f">
+            <label for="first_name">First name</label>
+            <input id="first_name" name="first_name" type="text" autocomplete="given-name" autocapitalize="words" maxlength="40" required placeholder="e.g. Ananya" aria-describedby="first_name_err">
+            <p class="err" id="first_name_err"></p>
+          </div>
+          <div class="f">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" required aria-describedby="email_err email_hint">
+            <p class="err" id="email_err"></p>
+            <p class="hint" id="email_hint">We'll send your invite and a confirmation link here.</p>
+          </div>
+          <div class="f">
+            <label for="city">Your city</label>
+            <input id="city" name="city" type="text" autocomplete="address-level2" autocapitalize="words" maxlength="60" required aria-describedby="city_err">
+            <p class="err" id="city_err"></p>
+          </div>
+          <div class="f">
+            <label for="area">Your area in your city <span class="opt">(optional)</span></label>
+            <input id="area" name="area" type="text" autocomplete="address-level3" autocapitalize="words" maxlength="80" aria-describedby="area_err">
+            <p class="err" id="area_err"></p>
+          </div>
+          <fieldset>
+            <legend>How did you hear about Overhere? <span class="opt">(optional)</span></legend>
+            <div class="chips">
+              <label><input type="radio" name="source" value="instagram">Instagram</label>
+              <label><input type="radio" name="source" value="linkedin">LinkedIn</label>
+              <label><input type="radio" name="source" value="reddit">Reddit</label>
+              <label><input type="radio" name="source" value="threads">Threads</label>
+              <label><input type="radio" name="source" value="friend">A friend</label>
+              <label><input type="radio" name="source" value="other">Other</label>
+            </div>
+          </fieldset>
+          <div class="tick">
+            <label><input type="checkbox" id="age_ok" required aria-describedby="age_ok_err"><span>I am 18 or older.</span></label>
+            <p class="err" id="age_ok_err"></p>
+          </div>
+          <div class="tick">
+            <label><input type="checkbox" id="privacy_ok" required aria-describedby="privacy_ok_err"><span>I agree to the <a href="privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+            <p class="err" id="privacy_ok_err"></p>
+          </div>
+          <button class="btn wide" id="go" type="submit">Join the waitlist</button>
+          <p class="err" id="form_err" role="alert"></p>
+        </form>
+      </section>
+
+      <section id="v_done" class="done" hidden>
+        <div class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></div>
+        <h2 id="done_t" tabindex="-1"></h2>
+        <p id="done_p"></p>
+        <p class="small"><span id="done_a"></span> <b id="done_to"></b>. <span id="done_b"></span> <button type="button" class="link" id="again">send it again</button><span id="again_wait"></span>. <span id="again_msg" role="status"></span></p>
+      </section>
+
+      <section id="v_confirm" class="done" hidden>
+        <div class="badge" id="conf_ok" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h2 id="conf_t" tabindex="-1">Confirming your place…</h2>
+        <p id="conf_p"></p>
+        <button type="button" class="btn" id="conf_retry" hidden>Try again</button>
+        <a class="btn" id="conf_join" href="waitlist" hidden>Join the waitlist</a>
+      </section>
+    </main>
+    <footer><a href="./">About Overhere</a><a href="privacy">Privacy policy</a><a href="mailto:admin@overhere.social">admin@overhere.social</a></footer>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="waitlist.js"></script>
+</body>
+</html>

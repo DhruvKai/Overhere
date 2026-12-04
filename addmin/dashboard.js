@@ -179,6 +179,42 @@ function localStats(){
     micro:Object.fromEntries(Object.entries(micro).map(([k,v])=>[k,{avg:v.s/v.n,n:v.n}])),tried:new Set(E.map(e=>e.participant_id).filter(Boolean)).size,sessions_30d:new Set(E.map(e=>e.session_id)).size};
 }
 
+/* The waitlist (overhere.social/waitlist): everyone who filled in the form, newest first, and a CSV of what the filter
+   shows. Confirmed: they clicked "Confirm my place" in their email. Null when schema-app.sql has not been re-run yet. */
+async function fetchWaitlist(){if(!REMOTE)return null;try{return await rpc('admin_waitlist',{pass:PASS})}catch(e){return null}}
+const WSRC={instagram:'Instagram',linkedin:'LinkedIn',reddit:'Reddit',threads:'Threads',friend:'A friend',other:'Other'};
+const WF=[['yes','Confirmed'],['no','Not confirmed yet'],['all','All']],WMAX=50;
+let WL=[],WK='yes',WALL=false;
+const wlRows=()=>WL.filter(r=>WK==='all'||!!r.confirmed===(WK==='yes'));
+const ist=ms=>ms?new Date(ms).toLocaleString('sv-SE',{timeZone:'Asia/Kolkata'}).slice(0,16):'';
+function waitlistPanel(wl){
+  if(!wl)return '';
+  WL=wl;
+  return panel('Waitlist',`${num(wl.filter(r=>r.confirmed).length)} confirmed`,'<div id="wl"></div>')+'<div style="height:16px"></div>';
+}
+function drawWaitlist(){
+  const box=$('#wl');if(!box)return;
+  const rows=wlRows(),ok=WL.filter(r=>r.confirmed).length,n={yes:ok,no:WL.length-ok,all:WL.length},some=WALL?rows:rows.slice(0,WMAX);
+  box.innerHTML=`<div class="rbar"><div class="rf" role="group" aria-label="Show">${WF.map(([k,l])=>`<button type="button" class="chipb" data-wf="${k}" aria-pressed="${WK===k}">${l} <span class="mute">${num(n[k])}</span></button>`).join('')}</div>
+    <button type="button" class="btn sec" id="wcsv"${rows.length?'':' disabled'}>Export CSV</button></div>`
+    +(rows.length?`<div class="wt" tabindex="0" role="region" aria-label="Waitlist"><table><thead><tr>${['Name','Email','City','Area','Heard from','Signed up','Confirmed'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${some.map(r=>`<tr>${[r.first_name,r.email,r.city,r.area||'–',WSRC[r.source]||'–',when(r.at),r.confirmed?when(r.confirmed):'Not yet'].map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      +(some.length<rows.length?`<p style="margin:12px 0 0"><button type="button" class="btn sec" id="wall">Show all ${num(rows.length)}</button></p>`:''):'<p class="empty">Nobody here yet.</p>');
+  box.querySelectorAll('[data-wf]').forEach(b=>b.onclick=()=>{WK=b.dataset.wf;WALL=false;drawWaitlist();$(`[data-wf="${WK}"]`).focus()});
+  $('#wcsv').onclick=exportWaitlist;
+  const a=$('#wall');if(a)a.onclick=()=>{WALL=true;drawWaitlist()};
+}
+/* People typed these values into a public form, so one that a spreadsheet would run as a formula gets a ' in front. The
+   first character (a BOM) makes Excel read names in Hindi and other scripts properly. */
+function exportWaitlist(){
+  const cell=v=>{const s=String(v??'');return '"'+(/^[=+\-@\t\r]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'},yn=v=>v?'Yes':'No';
+  const lines=[['First name','Email','City','Area','Heard from','18 or older','Agreed to Privacy Policy','Confirmed','Signed up (IST)','Confirmed at (IST)'],
+    ...wlRows().map(r=>[r.first_name,r.email,r.city,r.area,WSRC[r.source],yn(r.age_ok),yn(r.privacy_ok),yn(r.confirmed),ist(r.at),ist(r.confirmed)])];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(l=>l.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download=`overhere-waitlist-${{yes:'confirmed',no:'not-confirmed',all:'all'}[WK]}-${ist(Date.now()).slice(0,10)}.csv`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
 /* ---------- chart pieces (single series each, so no legend; the title names it) ---------- */
 function bars(entries,{fmt=v=>num(v),tip=(l,v)=>`${l}: ${fmt(v)}`,max}={}){
   if(!entries.length)return '<p class="empty">No data yet.</p>';
@@ -199,7 +235,7 @@ function dayChart(byDay){
     +table(['Day','Sign-ups'],days.map((d,i)=>[lab(d),vals[i]]).filter(r=>r[1]));
 }
 
-function view(st,rv,fr,rp){
+function view(st,rv,fr,rp,wl){
   last=new Date();
   const P=Number(st.participants||0),T=Number(st.tried||0),F=Number(st.feedback||0),wu=st.would_use||{},wuN=sum(wu);
   const avg=st.avg_rating==null?null:Number(st.avg_rating),rated=st.rated==null?F:Number(st.rated);   // rated: the dashboard from before schema-app.sql was re-run
@@ -211,10 +247,11 @@ function view(st,rv,fr,rp){
   const rating=[5,4,3,2,1].map(n=>[`${n} star${n>1?'s':''}`,Number(st.rating_dist?.[n]||0)]);
   const would=['Yes','Maybe','No','No answer'].filter(k=>wu[k]!=null).map(k=>[k,Number(wu[k])]);
   $('#main').innerHTML=`${REMOTE?'':'<div class="note">Supabase is not connected, so this shows data saved in this browser only.</div>'}
-  <div class="top"><div><h1>How the beta is going</h1><p class="small mute" style="margin:0">Totals only: no names or emails. Feedback text appears only where people agreed to be quoted. Updated ${last.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}.</p></div>
+  <div class="top"><div><h1>How the beta is going</h1><p class="small mute" style="margin:0">The charts are totals only: no names or emails. Feedback text appears only where people agreed to be quoted. Updated ${last.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}.</p></div>
     <div style="display:flex;gap:8px"><button class="btn sec" id="refresh">Refresh</button>${REMOTE?'<button class="btn sec" id="lock">Lock</button>':''}</div></div>
   ${reportsPanel(rp)}
   ${reviewPanel(rv,fr)}
+  ${waitlistPanel(wl)}
   <div class="kpis">
     <div class="panel kpi hero"><div class="l">Sign-ups</div><div class="v">${num(P)}</div><div class="s">${num(st.sessions_30d||0)} app sessions in the last 30 days</div></div>
     <div class="panel kpi"><div class="l">Posted or joined a plan</div><div class="v">${num(T)}</div><div class="s">${P?pct(T,P)+'% of sign-ups':'–'}</div></div>
@@ -264,7 +301,7 @@ function view(st,rv,fr,rp){
     try{await rpc('admin_lift_suspension',{pass:PASS,p_user:b.dataset.lift});load()}
     catch(e){b.disabled=false;alert(e.message)}
   });
-  wireReports();
+  wireReports();drawWaitlist();
   const lk=$('#lock');if(lk)lk.onclick=()=>{PASS='';login()};
 }
 function login(err){
@@ -276,7 +313,7 @@ function login(err){
 }
 async function load(){
   const b=document.querySelector('#f button,#refresh');if(b){b.disabled=true;b.textContent='Loading…'}
-  try{const st=await fetchStats(),[rv,rp]=await Promise.all([fetchReviews(),fetchReports()]);view(st,rv,await fetchFrames(rv),rp)}catch(e){REMOTE?login(e.message):($('#main').innerHTML=`<div class="err">${esc(e.message)}</div>`)}
+  try{const st=await fetchStats(),[rv,rp,wl]=await Promise.all([fetchReviews(),fetchReports(),fetchWaitlist()]);view(st,rv,await fetchFrames(rv),rp,wl)}catch(e){REMOTE?login(e.message):($('#main').innerHTML=`<div class="err">${esc(e.message)}</div>`)}
 }
 /* One tooltip for every bar and column: follows the pointer, or sits above the focused mark. */
 const tip=$('#tip');
