@@ -30,6 +30,7 @@ export type NewPlan = {
   cat: Cat; desc: string; cap: number; when: number; aud: Gender[] | null; venue: string;
   cost: Cost; total?: number | null; lat?: number | null; lng?: number | null; repeat?: string | null;
   dur?: number;   // hours, 1 to 24
+  tpl?: string | null;   // posted from this ready plan (people who said they'd join hear about it)
 };
 
 export type ProfileInput = {
@@ -46,6 +47,8 @@ export const api = {
   postActivity: (p: NewPlan) => call<string>('post_activity', { p }),
   editActivity: (act: string, p: NewPlan) => call('edit_activity', { p_act: act, p }),
   cancelActivity: (act: string) => call('cancel_activity', { p_act: act }),
+  /* "I'd join if someone hosts this" on a ready plan, or taking it back */
+  wantTemplate: (tpl: string, on: boolean) => call('want_template', { p_tpl: tpl, p_on: on }),
   requestJoin: (act: string, note: string) => call<'pending' | 'accepted'>('request_join', { p_act: act, p_note: note }),
   withdrawRequest: (act: string) => call('withdraw_request', { p_act: act }),
   decideRequest: (req: string, accept: boolean) => call('decide_request', { p_req: req, p_accept: accept }),

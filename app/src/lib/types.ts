@@ -25,6 +25,14 @@ export type RawAct = {
   mcount: number; members: string[]; wl: number; mypos: number | null;
   /* hours (1-24); open "relist the spot?" questions (host); attendance recorded (host); how the host marked you */
   dur?: number; relist?: number; att_done?: boolean; my_att?: 'show' | 'noshow' | null; my_reply?: boolean;
+  tpl?: string | null;   // the ready plan it was posted from
+};
+
+/* A ready plan (templates in web/schema-app.sql): an idea anyone can host. want: people near you who said they'd join
+   (not you); mine: you said you would. hour: when it usually starts. */
+export type RawTpl = {
+  id: string; cat: Cat; title: string; venue: string; dur: number; cap: number; cost: Cost; aud: Gender[] | null; hour: number;
+  want: number; mine: boolean;
 };
 
 export type RawReq = { id: string; act: string; user: string; note: string; status: ReqStatus; at: number };
@@ -56,4 +64,5 @@ export type AppStateResponse = {
   due?: { act: string; overdue: boolean }[];
   reported?: number[]; blocked?: string[]; locked?: number;
   cities?: [string, string, number, number][]; city?: string | null; city_auto?: boolean; terms_v?: string;
+  tpls?: RawTpl[];   // missing on a database from before ready plans
 };

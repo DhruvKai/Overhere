@@ -10,10 +10,11 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { DECK } from '@/lib/layout';
-import { isVer, kmAway, tags, uname, whenStr, type Model, type Plan } from '@/lib/model';
+import { COST_S, isTpl, isVer, kmAway, tags, tplMeta, tplWant, uname, whenStr, type Model, type Plan, type Tpl } from '@/lib/model';
 import { photoOf } from '@/lib/photos';
 import { sharePlan } from '@/lib/share';
 import { R, useTheme } from '@/lib/theme';
+import { ReadyTag } from './Ready';
 import { Avatar, CatPill, Icon } from './ui';
 
 /* The card fills the space between the header and the tab bar, with skip, details and join on the bottom of its
@@ -21,16 +22,18 @@ import { Avatar, CatPill, Icon } from './ui';
    under them follows your finger.
    The top card follows your finger on the UI thread (Reanimated), so it stays smooth on budget phones.
    Past a third of the screen it flies off: right asks to join, left skips. With holdLeft (your first skip asks "are you
-   sure?") a skip comes back like a request does, and the card goes once you say OK. */
-export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
-  m: Model; cards: Plan[]; onSwipe: (a: Plan, dir: 'left' | 'right') => void; holdLeft?: boolean;
+   sure?") a skip comes back like a request does, and the card goes once you say OK.
+   Ready plans (lib/model.ts, deckMix) come in the same deck with their own card: a tap opens their sheet (onReady), and
+   so does a right swipe, through onSwipe, as there's nothing to ask to join. */
+export function SwipeDeck({ m, cards: ranked, onSwipe, onReady, holdLeft }: {
+  m: Model; cards: (Plan | Tpl)[]; onSwipe: (a: Plan | Tpl, dir: 'left' | 'right') => void; onReady: (t: Tpl) => void; holdLeft?: boolean;
 }) {
   const t = useTheme();
   /* The two cards on screen keep their places while they're still in the deck: a skip changes your taste and so the
      order (lib/model.ts, deck), and the card waiting underneath was then sometimes swapped for another one just as
      it came up. New ranking only moves the cards after them. */
   const [pin, setPin] = useState<string[]>([]);
-  const kept = pin.map(id => ranked.find(a => a.id === id)).filter((a): a is Plan => !!a);
+  const kept = pin.map(id => ranked.find(a => a.id === id)).filter((a): a is Plan | Tpl => !!a);
   const cards = [...kept, ...ranked.filter(a => !pin.includes(a.id))];
   const shown = cards.slice(0, 2).map(a => a.id);
   if (shown.join() !== pin.join()) setPin(shown);
@@ -51,7 +54,11 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
   /* the first-time tour points at the card and the join button (components/Tour.tsx) */
   useTourSpot('card', deckBox);
   const joinBtn = useTourSpot('join');
-  const openTop = () => { if (top) grow.open(deckBox, { id: top.id, radius: R + 4 }, grown => router.push(planHref(top.id, grown))); };
+  const openTop = () => {
+    if (!top) return;
+    if (isTpl(top)) return onReady(top);
+    grow.open(deckBox, { id: top.id, radius: R + 4 }, grown => router.push(planHref(top.id, grown)));
+  };
 
   /* .set()/.get() rather than .value, so the React Compiler can see what changes */
   useEffect(() => { x.set(0); y.set(0); gone.set(null); }, [top?.id, x, y, gone]);
@@ -121,7 +128,7 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
             <Animated.View key={a.id} style={[StyleSheet.absoluteFill, topStyle]}>
               <DeckCard m={m} a={a} onOpen={openTop} />
               {/* the stamps only show; they're invisible at rest and SKIP sits over the share button, so taps go through */}
-              <Animated.View pointerEvents="none" style={[s.stamp, { left: 20, borderColor: t.ok }, likeStyle]}><Text style={[s.stampT, { color: t.ok }]}>JOIN</Text></Animated.View>
+              <Animated.View pointerEvents="none" style={[s.stamp, { left: 20, borderColor: t.ok }, likeStyle]}><Text style={[s.stampT, { color: t.ok }]}>{isTpl(a) ? 'YES' : 'JOIN'}</Text></Animated.View>
               <Animated.View pointerEvents="none" style={[s.stamp, { right: 20, borderColor: t.bad }, skipStyle]}><Text style={[s.stampT, { color: t.bad }]}>SKIP</Text></Animated.View>
             </Animated.View>
           ) : (
@@ -135,8 +142,8 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
             <Pressable accessibilityRole="button" accessibilityLabel="Details" onPress={openTop} style={({ pressed }) => [s.round, s.small, pressed && s.pressed]}>
               <Icon name="info" size={20} color="#fff" />
             </Pressable>
-            <Pressable ref={joinBtn} accessibilityRole="button" accessibilityLabel="Request to join" onPress={() => tap('right')} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
-              <Icon name="heart" size={25} color={t.onAcc} />
+            <Pressable ref={joinBtn} accessibilityRole="button" accessibilityLabel={isTpl(top) ? 'Make it happen' : 'Request to join'} onPress={() => tap('right')} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
+              <Icon name={isTpl(top) ? 'zap' : 'heart'} size={25} color={t.onAcc} />
             </Pressable>
           </View>
         </View>
@@ -145,7 +152,33 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, holdLeft }: {
   );
 }
 
-function DeckCard({ m, a, onOpen }: { m: Model; a: Plan; onOpen?: () => void }) {
+function DeckCard({ m, a, onOpen }: { m: Model; a: Plan | Tpl; onOpen?: () => void }) {
+  if (isTpl(a)) return <ReadyCard a={a} onOpen={onOpen} />;
+  return <PlanCard m={m} a={a} onOpen={onOpen} />;
+}
+
+/* A ready plan: the same photo card, marked "Ready to host", with what it takes instead of a time and a host. */
+function ReadyCard({ a, onOpen }: { a: Tpl; onOpen?: () => void }) {
+  const want = tplWant(a);
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Ready to host: ${a.desc}. ${tplMeta(a)}`} style={s.card}>
+      <Image source={photoOf(a)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+      <LinearGradient colors={['transparent', 'rgba(0,0,0,.25)', 'rgba(0,0,0,.85)']} locations={[0.35, 0.55, 1]} style={StyleSheet.absoluteFill} />
+      <View style={{ position: 'absolute', top: 14, left: 14 }}><ReadyTag light /></View>
+      <View style={s.body}>
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <View style={s.pillBg}><CatPill cat={a.cat} light /></View>
+          <View style={s.tag}><Text style={s.tagT}>{COST_S[a.cost]}</Text></View>
+        </View>
+        <Text style={s.title} numberOfLines={3}>{a.desc}</Text>
+        <Text style={s.meta} numberOfLines={2}>{tplMeta(a)} · {a.venue}</Text>
+        <Text style={[s.hostT, { marginTop: 10, opacity: 0.92 }]} numberOfLines={1}>{want || "You said you'd join"}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function PlanCard({ m, a, onOpen }: { m: Model; a: Plan; onOpen?: () => void }) {
   const km = kmAway(m, a);
   const host = m.people[a.host];
   /* who it's for and how often stay on the card; the cost and spots left are on the plan page */

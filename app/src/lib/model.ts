@@ -17,7 +17,17 @@ export type Plan = {
   repeat: 'weekly' | 'biweekly' | 'monthly' | null; status: 'open' | 'full' | 'past'; created: number;
   members: string[];
   dur: number; relist: number; attDone: boolean; myAtt: 'show' | 'noshow' | null; myReply: boolean;
+  tpl: string | null;
 };
+
+/* A ready plan: an idea anyone can host, never a meetup (templates in web/schema-app.sql). id is 'tpl:' + key so it
+   can't be mistaken for a plan in Swipe's deck; desc and venue are named like a plan's so it gets a photo the same way
+   (lib/photos.ts). want: people near you who'd join (not you); mine: you said you would. */
+export type Tpl = {
+  ready: true; id: string; key: string; cat: Cat; desc: string; venue: string; dur: number; cap: number; cost: Cost;
+  aud: 'everyone' | Gender[]; hour: number; want: number; mine: boolean;
+};
+export const isTpl = (x: Plan | Tpl): x is Tpl => 'ready' in x;
 
 export type PollOpt = { t: string; v: string[] };
 export type Msg = { id: number; from: string; sys: boolean; text: string; at: number; poll: { q: string; opts: PollOpt[] } | null; reported: boolean };
@@ -44,6 +54,7 @@ export type Model = {
   locked: number;
   ratings: Record<string, Rating>;        // your ratings of past meetups, by plan
   due: { act: string; overdue: boolean }[];
+  tpls: Tpl[];                            // ready plans, in the team's order
 };
 
 export const GENDERS: Gender[] = ['Woman', 'Man', 'Non-binary'];
@@ -112,6 +123,7 @@ export function toModel(st: AppStateResponse): Model {
     /* members are only sent for plans you host or joined; elsewhere just how many */
     members: a.members.length === a.mcount ? a.members : Array.from({ length: a.mcount }, () => '?'),
     dur: a.dur || 2, relist: a.relist || 0, attDone: !!a.att_done, myAtt: a.my_att ?? null, myReply: !!a.my_reply,
+    tpl: a.tpl ?? null,
   }));
   const past = new Set(acts.filter(a => a.status === 'past').map(a => a.id));
   const reported = new Set(st.reported ?? []);
@@ -135,6 +147,10 @@ export function toModel(st: AppStateResponse): Model {
     termsV: st.terms_v ?? null, locked: st.locked ?? 0,
     ratings: Object.fromEntries((st.ratings ?? []).map(r => [r.act, { ok: r.ok, stars: r.stars, hostStars: r.host_stars ?? null, people: r.people || {}, at: r.at }])),
     due: Array.isArray(st.due) ? st.due : [],
+    tpls: (Array.isArray(st.tpls) ? st.tpls : []).map(t => ({
+      ready: true as const, id: 'tpl:' + t.id, key: t.id, cat: t.cat, desc: t.title, venue: t.venue, dur: t.dur, cap: t.cap, cost: t.cost,
+      aud: t.aud && t.aud.length ? t.aud : 'everyone', hour: t.hour, want: t.want || 0, mine: !!t.mine,
+    })),
   };
 }
 
@@ -204,6 +220,36 @@ const isSample = (m: Model, id: string) => !!m.people[id]?.sample;
 export const deck = (m: Model) =>
   m.acts.filter(a => eligible(m, a) && !myReq(m, a.id) && a.when < swipeEnd(m))
     .sort((a, b) => Number(isSample(m, a.host)) - Number(isSample(m, b.host)) || score(m, b) - score(m, a) || a.when - b.when);
+/* ---------- ready plans ---------- */
+/* Ready plans you skipped in Swipe (profiles.state.skipTpl, their keys). */
+export const skippedTpl = (m: Model): string[] => (Array.isArray(m.priv.skipTpl) ? (m.priv.skipTpl as unknown[]).filter((x): x is string => typeof x === 'string') : []);
+/* Upcoming plans posted from a ready plan that you could ask to join (Discover lists them; the ready plan's sheet links them). */
+export const liveFrom = (m: Model, t: Tpl) => feed(m).filter(a => a.tpl === t.key && spots(a) > 0);
+/* You're already hosting one: no need to suggest it to you again. */
+export const hostingTpl = (m: Model, t: Tpl) => m.acts.some(a => a.host === m.me && a.tpl === t.key && a.when > nowOf(m));
+/* Ready plans in order for you: what you like first (your interests and what you swipe), then ones people near you want. */
+export const readyList = (m: Model) => [...m.tpls].sort((a, b) => tplScore(m, b) - tplScore(m, a) || b.want - a.want);
+const tplScore = (m: Model, t: Tpl) =>
+  ((m.profile?.ints || []).some(i => INT_CAT[i] === t.cat) ? 2 : 0) + tasteOf(m, t.cat) * 0.5 + Math.min(t.want, 5) * 0.2;
+/* Swipe: the week's plans with a ready plan after every few of them, and the rest of the ready plans once the plans run
+   out, so there's always something you could make happen (MeetToday's "Nothing that fits yet?"). Not ones you skipped,
+   already said you'd join, or are hosting. */
+const TPL_EVERY = 4;
+export function deckMix(m: Model): (Plan | Tpl)[] {
+  const plans = deck(m), sk = skippedTpl(m);
+  const tpls = readyList(m).filter(t => !sk.includes(t.key) && !t.mine && !hostingTpl(m, t));
+  /* The slots count the week's plans you've already been through (skipped or asked to join), not just the ones left:
+     counted from what's left, every skip pushed the next ready plan back a card and it never came up. */
+  const gone = m.acts.filter(a => visible(m, a) && a.when < swipeEnd(m) && (dismissed(m).includes(a.id) || !!myReq(m, a.id))).length;
+  const out: (Plan | Tpl)[] = [];
+  if (gone && gone % TPL_EVERY === 0 && tpls.length) out.push(tpls.shift()!);
+  plans.forEach((a, i) => { out.push(a); if ((gone + i + 1) % TPL_EVERY === 0 && tpls.length) out.push(tpls.shift()!); });
+  return [...out, ...tpls];
+}
+export const tplWant = (t: Tpl) => (t.want ? `${t.want} ${t.want === 1 ? 'person' : 'people'} nearby would join` : t.mine ? '' : 'Be the first to start this');
+/* "1 hour · Up to 3 people", for cards */
+export const tplMeta = (t: Tpl) => `${durTxt(t.dur)} · Up to ${t.cap} people`;
+
 /* Upcoming plans can be saved for later: Discover's cards have the button, Swipe's cards have Share instead. */
 export const canSave = (m: Model, a: Plan) => a.when > nowOf(m) && a.status !== 'past' && a.host !== m.me;
 export const feed = (m: Model) => m.acts.filter(a => visible(m, a) && !myReq(m, a.id)).sort((a, b) => a.when - b.when);

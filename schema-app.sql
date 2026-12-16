@@ -708,8 +708,8 @@ begin
     step := case a.repeat when 'monthly' then interval '1 month' when 'biweekly' then interval '14 days' else interval '7 days' end;
     n_step := greatest(1, floor(extract(epoch from now() - a.starts_at) / extract(epoch from step))::int - 1);
     loop nxt := a.starts_at + step * n_step; exit when nxt > now(); n_step := n_step + 1; end loop;
-    insert into activities (host, cat, description, cap, starts_at, audience, venue, cost, total, hood, lat, lng, repeat, duration_h)
-    values (a.host, a.cat, a.description, a.cap, nxt, a.audience, a.venue, a.cost, a.total, a.hood, a.lat, a.lng, a.repeat, a.duration_h)
+    insert into activities (host, cat, description, cap, starts_at, audience, venue, cost, total, hood, lat, lng, repeat, duration_h, tpl)
+    values (a.host, a.cat, a.description, a.cap, nxt, a.audience, a.venue, a.cost, a.total, a.hood, a.lat, a.lng, a.repeat, a.duration_h, a.tpl)
     returning id into nid;
     update activities set next_id = nid where id = a.id;
     perform _note(a.host, 'update', 'Repeat posted', case a.repeat when 'monthly' then 'Every month' when 'biweekly' then 'Every 2 weeks' else 'Every week' end, 'info', nid,
@@ -977,6 +977,84 @@ create or replace function _cities() returns table (k text, name text, lat float
          ('mum', 'Mumbai', 19.0760, 72.8777), ('pun', 'Pune', 18.5204, 73.8567), ('blr', 'Bengaluru', 12.9716, 77.5946),
          ('hyd', 'Hyderabad', 17.3850, 78.4867), ('chn', 'Chennai', 13.0827, 80.2707), ('amd', 'Ahmedabad', 23.0225, 72.5714) $$;
 
+/* Ready plans ("Pre-made activity cards", 16 Dec 2026): ideas anyone can host, never fake meetups. Nobody is going
+   until someone posts one. Swipe and Discover show them as "Ready to host" cards with two answers: "I'd join"
+   (want_template, counted for people nearby) and "Host it" (the post form, filled in from the card). A plan posted
+   from one remembers it (activities.tpl), and the people near it who said they'd join hear about it (_tpl_note).
+   The list lives here: the insert adds new ones and updates the rest on every run. To retire one, set active false
+   (plans and "I'd join"s point at it, so it's never deleted). */
+create table if not exists templates (
+  id     text primary key check (id ~ '^[a-z0-9-]{2,40}$'),
+  cat    text not null check (cat in ('fitness','movies','theatre','comedy','concerts','hangout','cafe','adventure','outdoor',
+                                      'errands','work','selfcare','nightlife')),
+  title  text not null check (char_length(title) between 1 and 160),
+  venue  text not null check (char_length(venue) between 1 and 120),    -- the kind of place; the host picks the real one
+  dur    int  not null check (dur between 1 and 24),
+  cap    int  not null check (cap between 2 and 10),
+  cost   text not null check (cost in ('split','own','host')),
+  aud    text[] check (aud is null or (cardinality(aud) between 1 and 3 and aud <@ array['Woman','Man','Non-binary'])),
+  hour   int  not null default 19 check (hour between 0 and 23),       -- when it usually starts, for the post form
+  sort   int  not null default 0,
+  active boolean not null default true
+);
+/* "I'd join if someone hosts this". Taking it back sets off_at rather than deleting the row. */
+create table if not exists template_wants (
+  tpl        text not null references templates(id),
+  user_id    uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  off_at     timestamptz,
+  primary key (tpl, user_id)
+);
+alter table activities add column if not exists tpl text;   -- the ready plan it was posted from, if any
+alter table templates enable row level security;
+alter table template_wants enable row level security;
+revoke all on table templates, template_wants from anon, authenticated;
+
+insert into templates (id, cat, title, venue, dur, cap, cost, hour, sort) values
+  ('walk-and-chai',      'hangout',   'Morning walk and a chai',                     'Local dhaba',                   1, 3, 'split',  7, 1),
+  ('midday-movie',       'movies',    'Let''s catch a midday movie',                 'Local multiplex',               3, 4, 'split', 13, 2),
+  ('coffee-spreadsheets','work',      'Evening filter coffee and the spreadsheets',  'Local café or coworking space', 2, 4, 'own',   18, 3),
+  ('karaoke',            'nightlife', 'Karaoke but none of us are singers',          'Local pub',                     2, 5, 'split', 21, 4),
+  ('weekly-groceries',   'errands',   'Groceries for the week',                      'Local supermart',               1, 4, 'own',   11, 5)
+on conflict (id) do update set cat = excluded.cat, title = excluded.title, venue = excluded.venue, dur = excluded.dur,
+  cap = excluded.cap, cost = excluded.cost, aud = excluded.aud, hour = excluded.hour, sort = excluded.sort;
+
+create or replace function want_template(p_tpl text, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := _uid();
+begin
+  perform _not_suspended(u);
+  if not exists (select 1 from profiles where id = u) then raise exception 'Finish your profile first'; end if;
+  if not exists (select 1 from templates where id = p_tpl and active) then raise exception 'That ready plan isn''t available any more'; end if;
+  if p_on then
+    insert into template_wants (tpl, user_id) values (p_tpl, u)
+    on conflict (tpl, user_id) do update set off_at = null, created_at = case when template_wants.off_at is null then template_wants.created_at else now() end;
+  else
+    update template_wants set off_at = now() where tpl = p_tpl and user_id = u and off_at is null;
+  end if;
+end $$;
+
+/* Someone posted a ready plan: tell the people near it who said they'd join (and can join it), once per plan. Someone who
+   follows the host already had "New plan from someone you follow" (_follow_note runs first), so they don't get two. */
+create or replace function _tpl_note() returns trigger language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  if new.tpl is null or _is_sample(new.host) or new.starts_at <= now() then return null; end if;
+  for f in select pr.id, pr.lat, pr.lng from template_wants w join profiles pr on pr.id = w.user_id
+           where w.tpl = new.tpl and w.off_at is null and pr.id <> new.host and pr.suspended_at is null loop
+    continue when not _eligible(new, f.id) or not _near(new, f.lat, f.lng)
+               or exists (select 1 from notifications n where n.user_id = f.id and n.key = 'follow:' || new.id);
+    perform _note_once(f.id, 'update', 'Someone''s hosting a plan you wanted', 'Ready plan', 'acc', new.id,
+      format('%s is hosting "%s" for %s. You said you''d join, so ask for a spot.', _name(new.host), _short(new.description),
+             _day_at(new.starts_at)), '{}', 'tpl:' || new.id);
+  end loop;
+  return null;
+exception when others then
+  return null;
+end $$;
+drop trigger if exists activities_tpl on activities;
+create trigger activities_tpl after insert on activities for each row execute function _tpl_note();
+revoke all on function _tpl_note() from public, anon, authenticated;
+
 drop function if exists app_state();
 drop function if exists app_state(uuid);
 create or replace function app_state(p_act uuid default null) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -985,7 +1063,7 @@ declare
   em text := lower(coalesce(auth.jwt() ->> 'email', ''));
   prof profiles; pre jsonb; draft jsonb;
   act_ids uuid[]; chat_ids uuid[]; pids uuid[];
-  j_acts jsonb; j_people jsonb; j_reqs jsonb; j_msgs jsonb; j_notes jsonb; j_rat jsonb; j_rep jsonb; j_blk jsonb; j_due jsonb; n_locked int;
+  j_acts jsonb; j_people jsonb; j_reqs jsonb; j_msgs jsonb; j_notes jsonb; j_rat jsonb; j_rep jsonb; j_blk jsonb; j_due jsonb; j_tpls jsonb; n_locked int;
   pick text; v_city text; v_auto boolean := false; v_lat float8; v_lng float8;
 begin
   perform _housekeeping();
@@ -1039,7 +1117,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', a.id, 'host', a.host, 'cat', a.cat, 'desc', a.description, 'cap', a.cap, 'when', _ms(a.starts_at),
       'aud', a.audience, 'venue', a.venue, 'cost', a.cost, 'total', a.total, 'hood', a.hood, 'lat', a.lat, 'lng', a.lng, 'repeat', a.repeat,
-      'status', a.status, 'created', _ms(a.created_at), 'mcount', cardinality(m.ms), 'dur', a.duration_h,
+      'status', a.status, 'created', _ms(a.created_at), 'mcount', cardinality(m.ms), 'dur', a.duration_h, 'tpl', a.tpl,
       'relist', case when a.host = u then (select count(*) from relist_prompts p where p.act = a.id and p.answer is null) else 0 end,
       'att_done', exists (select 1 from ratings g where g.act = a.id and g.rater = a.host),
       'my_att', (select t.status from attendance t where t.act = a.id and t.user_id = u),
@@ -1108,13 +1186,24 @@ begin
   where not prof.face and a.audience is not null and prof.gender = any (a.audience) and a.starts_at > now()
     and not _blocked(u, a.host) and (_near(a, prof.lat, prof.lng) or (v_city is not null and _near(a, v_lat, v_lng)));
   select coalesce(jsonb_agg(msg), '[]') into j_rep from reports where reporter = u and msg is not null;
+  /* ready plans you can host or join (not ones only for another gender), with how many people near you (or the city you
+     browse) said they'd join, not counting you */
+  select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'cat', t.cat, 'title', t.title, 'venue', t.venue, 'dur', t.dur, 'cap', t.cap,
+      'cost', t.cost, 'aud', t.aud, 'hour', t.hour,
+      'mine', exists (select 1 from template_wants w where w.tpl = t.id and w.user_id = u and w.off_at is null),
+      'want', (select count(*) from template_wants w join profiles p on p.id = w.user_id
+               where w.tpl = t.id and w.off_at is null and w.user_id <> u and p.suspended_at is null and not _blocked(u, p.id)
+                 and (_km(coalesce(prof.lat, 30.74), coalesce(prof.lng, 76.78), coalesce(p.lat, 30.74), coalesce(p.lng, 76.78)) <= 50
+                      or (v_city is not null and _km(v_lat, v_lng, coalesce(p.lat, 30.74), coalesce(p.lng, 76.78)) <= 50))))
+    order by t.sort, t.id), '[]')
+  into j_tpls from templates t where t.active and (t.aud is null or prof.gender = any (t.aud));
   select coalesce(jsonb_agg(blocked), '[]') into j_blk from blocks where blocker = u;
 
   return jsonb_build_object('me', u, 'email', em, 'now', _ms(now()),
     'verify', _verify_state(u), 'mode', _modes(),
     'profile', to_jsonb(prof) - 'email' - 'trust_met' - 'trust_shows' - 'hist',
     'people', j_people, 'acts', j_acts, 'reqs', j_reqs, 'msgs', j_msgs, 'notes', j_notes,
-    'ratings', j_rat, 'reported', j_rep, 'blocked', j_blk, 'locked', n_locked, 'due', j_due,
+    'ratings', j_rat, 'reported', j_rep, 'blocked', j_blk, 'locked', n_locked, 'due', j_due, 'tpls', j_tpls,
     'cities', (select jsonb_agg(jsonb_build_array(c.k, c.name, c.lat, c.lng)) from _cities() c), 'city', v_city, 'city_auto', v_auto,
     'terms_v', 'app-v2');   -- the Terms version the app asks people to agree to (see accept_terms)
 end $$;
@@ -1210,7 +1299,7 @@ create or replace function _far_from_home(me profiles, p jsonb) returns boolean 
      and _km(me.lat, me.lng, (p->>'lat')::float8, (p->>'lng')::float8) > 50 $$;
 
 create or replace function post_activity(p jsonb) returns uuid language plpgsql security definer set search_path = public as $$
-declare u uuid := _uid(); me profiles; st timestamptz; nid uuid; v_cap int; v_dur int;
+declare u uuid := _uid(); me profiles; st timestamptz; nid uuid; v_cap int; v_dur int; v_tpl text;
 begin
   perform _not_suspended(u);
   select * into me from profiles where id = u;
@@ -1231,13 +1320,14 @@ begin
     raise exception 'You can only post plans within 50 km of %. To post somewhere else, change your home area in Profile.', split_part(me.hood, ',', 1);
   end if;
   perform _check_words(p->>'desc');
-  insert into activities (host, cat, description, cap, starts_at, audience, venue, cost, total, hood, lat, lng, repeat, duration_h)
+  select id into v_tpl from templates where id = p->>'tpl' and active;   -- posted from a ready plan (_tpl_note)
+  insert into activities (host, cat, description, cap, starts_at, audience, venue, cost, total, hood, lat, lng, repeat, duration_h, tpl)
   values (u, p->>'cat', trim(p->>'desc'), v_cap, st,
           case when jsonb_typeof(p->'aud') = 'array' then array(select jsonb_array_elements_text(p->'aud')) end,
           trim(p->>'venue'), p->>'cost', nullif((p->>'total')::int, 0), me.hood,
           case when p->>'lat' is null or p->>'lng' is null then me.lat else (p->>'lat')::float8 end,
           case when p->>'lat' is null or p->>'lng' is null then me.lng else (p->>'lng')::float8 end,
-          nullif(p->>'repeat', ''), v_dur)
+          nullif(p->>'repeat', ''), v_dur, v_tpl)
   returning id into nid;
   perform _ping(array['00000000-0000-0000-0000-000000000000'::uuid]);
   return nid;
@@ -2036,7 +2126,7 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and (p.proname like '\_%' or p.proname in ('app_state','save_profile','save_state','post_activity',
              'edit_activity','cancel_activity','request_join','withdraw_request','decide_request','leave_activity','remove_member','send_message','vote',
-             'relist_spot','record_attendance','noshow_reply',
+             'relist_spot','record_attendance','noshow_reply','want_template',
              'rate_activity','report','block_user','unblock_user','add_notification','read_notifications','verify_simulated','set_photo',
              'verify_precheck_service','verify_start_service','verify_finish_service','admin_reviews','admin_decide_review','admin_reports','admin_report_chat','admin_act_report','admin_lift_suspension',
              'admin_waitlist','admin_stats','log_event','send_feedback','delete_my_account','accept_terms','invite_info',

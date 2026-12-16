@@ -8,12 +8,13 @@ import { FeedbackCard } from '@/components/Feedback';
 import { Header } from '@/components/Header';
 import { JoinSheet } from '@/components/JoinSheet';
 import { PlanMap } from '@/components/PlanMap';
+import { ReadyRow, ReadySheet } from '@/components/Ready';
 import { Sheet } from '@/components/Sheet';
 import { Btn, Chip, Empty, Icon, PlanRow, SaveToggle, type IconName } from '@/components/ui';
 import { CityNote, LockedNote } from '@/components/Where';
 import {
   alertLabel, alertsOf, canSave, CATS, datePresets, dayKey, DISTS, feed, filterLabels, kmBetween, matchF, myReq, NO_FILTERS, reasons, saved,
-  nowOf, savedFOf, score, spots, type Filters, type Plan, type Sort, type Tod,
+  nowOf, readyList, savedFOf, score, spots, type Filters, type Plan, type Sort, type Tod, type Tpl,
 } from '@/lib/model';
 import { askHere, useHere, type LL } from '@/lib/here';
 import { geo } from '@/lib/spots';
@@ -55,6 +56,7 @@ export default function Discover() {
   }, [view]));
   const [sheet, setSheet] = useState<'filters' | 'sort' | null>(null);
   const [asking, setAsking] = useState<Plan | null>(null);
+  const [ready, setReady] = useState<Tpl | null>(null);
 
   const all = feed(m);
   const list = useMemo(() => {
@@ -64,6 +66,8 @@ export default function Discover() {
     return l;
   }, [m, all, f, sort, here]);
   const act = filterLabels(f), sf = savedFOf(m), al = alertsOf(m);
+  /* ready plans have no date, time or place yet, so only the category filter applies to them */
+  const readies = readyList(m).filter(x => f.cat === 'all' || x.cat === f.cat);
   const label = act.map(x => x[1]).join(' · ').slice(0, 60);
   const alertable = act.some(([k]) => k !== 'date'), alerted = al.some(x => x.label === alertLabel(f));
 
@@ -144,6 +148,8 @@ export default function Discover() {
           })}
         </View>
       </View>
+      {/* ideas anyone can host, above the plans (MeetToday's Ready Plans); the map shows only real plans */}
+      {view === 'list' ? <ReadyRow list={readies} onOpen={setReady} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 10 }}>
         <Text style={{ color: t.mute, fontSize: 13 }}><Text style={{ fontWeight: '700', color: t.ink }}>{list.length}</Text> {list.length === 1 ? 'plan' : 'plans'}{act.length ? ` of ${all.length}` : ''}</Text>
         {act.map(([k, l]) => removable(l, () => clear(k)))}
@@ -193,13 +199,15 @@ export default function Discover() {
         }}
         ListHeaderComponent={head}
         ListEmptyComponent={(
-          <Empty icon="calendar" title={all.length ? 'No matches' : 'No plans yet'} text={all.length ? 'Try different filters.' : 'Be the first to post one.'}>
+          <Empty icon="calendar" title={all.length ? 'No matches' : 'No plans yet'}
+            text={all.length ? 'Try different filters.' : readies.length ? 'Be the first: host one of the ready plans above, or post your own.' : 'Be the first to post one.'}>
             {act.length && all.length ? <Btn title="Reset filters" kind="soft" onPress={() => setF(NO_FILTERS)} /> : <Btn title="Post a plan" icon="plus" onPress={() => router.push('/post')} />}
           </Empty>
         )}
       />
       )}
       <JoinSheet plan={asking} onClose={() => setAsking(null)} />
+      <ReadySheet t={ready} onClose={() => setReady(null)} />
       {sheet === 'sort' ? (
         <Sheet title="Sort by" onClose={() => setSheet(null)}>
           {(Object.keys(SORTS) as Sort[]).map(k => {

@@ -9,7 +9,7 @@ import { WhenPicker } from '@/components/WhenPicker';
 import { BottomBar, Btn, Chip, Empty, Field, Label, Note, P, Stepper, Wrap } from '@/components/ui';
 import { api } from '@/lib/api';
 import { registerPush } from '@/lib/push';
-import { CATS, COST, durTxt, GENDERS, homeLL, homeName, kmBetween, NEAR_KM, REPEAT, short, type Plan } from '@/lib/model';
+import { CATS, COST, durTxt, GENDERS, homeLL, homeName, kmBetween, NEAR_KM, readyList, REPEAT, short, type Plan, type Tpl } from '@/lib/model';
 import { badWord, badWordMsg } from '@/lib/words';
 import { useModel, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -19,20 +19,28 @@ import type { Cat, Cost, Gender } from '@/lib/types';
 /* A sensible first time: tomorrow at 7 pm, like the website. */
 const firstTime = () => { const d = new Date(Date.now() + 864e5); d.setHours(19, 0, 0, 0); return d; };
 
+/* A ready plan's usual hour, today if that's still over an hour away, else tomorrow. */
+const atHour = (h: number) => { const d = new Date(); d.setHours(h, 0, 0, 0); if (d.getTime() < Date.now() + 3600e3) d.setDate(d.getDate() + 1); return d; };
+
 /* A past plan's time, moved on by whole weeks until it's at least an hour away ("Post again" keeps the weekday and time). */
 const nextLike = (t: number) => { let w = Math.round(t / 9e5) * 9e5; while (w < Date.now() + 3600e3) w += 7 * 864e5; return new Date(w); };
 
 /* Post a plan; with ?id edit one of yours, with ?tpl start from one you posted before ("Post again", or the chips at
-   the top). The same form as the website's "Create Activity". */
+   the top), with ?ready start from a ready plan (components/Ready.tsx: everything but when and where is filled in).
+   The same form as the website's "Create Activity". */
 export default function Post() {
   const t = useTheme();
   /* Android draws behind its navigation buttons, so the end of the page keeps clear of them */
   const insets = useSafeAreaInsets();
   const m = useModel();
   const { run, toast, askMicro, saveAsked } = useStore();
-  const { id, tpl } = useLocalSearchParams<{ id?: string; tpl?: string }>();
+  const { id, tpl, ready } = useLocalSearchParams<{ id?: string; tpl?: string; ready?: string }>();
   const edit = id ? m.acts.find(a => a.id === id && a.host === m.me) : undefined;
-  const start = edit ?? (tpl ? m.acts.find(a => a.id === tpl) : undefined);
+  const rp = !edit && ready ? m.tpls.find(x => x.key === ready) : undefined;
+  const start = edit ?? (tpl ? m.acts.find(a => a.id === tpl) : undefined) ?? rp;
+  const readies = readyList(m);
+  /* the ready plan this post starts from: sent with it, so the people who said they'd join hear about it */
+  const [fromReady, setFromReady] = useState<Tpl | undefined>(rp);
   const minCap = Math.max(2, edit ? edit.members.length : 0);
   /* your past plans, newest first, one per title */
   const mine = [...new Map(m.acts.filter(a => a.host === m.me).sort((a, b) => b.when - a.when).map(a => [a.desc, a])).values()].slice(0, 8);
@@ -40,21 +48,27 @@ export default function Post() {
   const [cat, setCat] = useState<Cat>(start?.cat ?? 'cafe');
   const [desc, setDesc] = useState(start?.desc ?? '');
   const [cap, setCap] = useState(Math.max(minCap, start?.cap ?? 3));
-  const [when, setWhen] = useState(() => (edit ? new Date(edit.when) : start ? nextLike(start.when) : firstTime()));
-  const [venue, setVenue] = useState(start?.venue ?? '');
+  const [when, setWhen] = useState(() => (edit ? new Date(edit.when) : rp ? atHour(rp.hour) : start && 'when' in start ? nextLike(start.when) : firstTime()));
+  /* a ready plan's venue is a kind of place ("Local dhaba"), shown as the hint: the host picks the real one */
+  const [venue, setVenue] = useState(start && !('ready' in start) ? start.venue : '');
   const [areaQ, setAreaQ] = useState('');
-  const [ll, setLl] = useState<[number, number] | null>(start?.ll ?? null);
+  const [ll, setLl] = useState<[number, number] | null>(start && 'll' in start ? start.ll : null);
   const [cost, setCost] = useState<Cost>(start?.cost ?? 'own');
-  const [total, setTotal] = useState(start?.total ? String(start.total) : '');
+  const [total, setTotal] = useState(start && 'total' in start && start.total ? String(start.total) : '');
   const [aud, setAud] = useState<Gender[] | null>(start && start.aud !== 'everyone' ? start.aud : null);
-  const [repeat, setRepeat] = useState<keyof typeof REPEAT | null>(start?.repeat ?? null);
+  const [repeat, setRepeat] = useState<keyof typeof REPEAT | null>(start && 'repeat' in start ? start.repeat : null);
   /* how long it usually takes, 1 to 24 hours: when it's over, the host is asked who came */
   const [dur, setDur] = useState(start?.dur ?? 2);
   const fill = (a: Plan | null) => {
-    setFrom(a?.id ?? '');
+    setFrom(a?.id ?? ''); setFromReady(undefined);
     setCat(a?.cat ?? 'cafe'); setDesc(a?.desc ?? ''); setCap(a?.cap ?? 3); setWhen(a ? nextLike(a.when) : firstTime());
     setVenue(a?.venue ?? ''); setLl(a?.ll ?? null); setCost(a?.cost ?? 'own'); setTotal(a?.total ? String(a.total) : '');
     setAud(a && a.aud !== 'everyone' ? a.aud : null); setRepeat(a?.repeat ?? null); setDur(a?.dur ?? 2);
+  };
+  const fillReady = (x: Tpl) => {
+    setFrom(''); setFromReady(x);
+    setCat(x.cat); setDesc(x.desc); setCap(x.cap); setWhen(atHour(x.hour)); setVenue(''); setLl(null); setCost(x.cost); setTotal('');
+    setAud(x.aud !== 'everyone' ? x.aud : null); setRepeat(null); setDur(x.dur);
   };
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,11 +99,13 @@ export default function Post() {
     const p = {
       cat, desc: desc.trim(), cap, when: when.getTime(), dur, aud, venue: venue.trim(), cost,
       total: cost !== 'own' && n ? n : null, lat: ll?.[0] ?? null, lng: ll?.[1] ?? null, repeat,
+      ...(!edit && fromReady ? { tpl: fromReady.key } : {}),
     };
     const r = await run(() => (edit ? api.editActivity(edit.id, p) : api.postActivity(p)));
     setBusy(false);
     if (r === undefined) return;
-    toast(edit ? (edit.members.length ? 'Saved. Everyone going sees a note about the changes.' : 'Saved') : 'Posted! People nearby can see it now.');
+    toast(edit ? (edit.members.length ? 'Saved. Everyone going sees a note about the changes.' : 'Saved')
+      : fromReady?.want ? "Posted! People nearby who said they'd join are hearing about it now." : 'Posted! People nearby can see it now.');
     goBack();
     if (!edit) { saveAsked(() => ({ fbDid: true })); askMicro('post'); registerPush(true); }   // to hear about requests to join
   }
@@ -100,11 +116,18 @@ export default function Post() {
       <Stack.Screen options={{ title: edit ? 'Edit plan' : 'Post a plan' }} />
       <FormScroll contentContainerStyle={{ padding: 20, paddingBottom: 40 + insets.bottom }}>
         {edit && edit.members.length ? <Note tone="info" icon="users">{edit.members.length} {edit.members.length === 1 ? 'person is' : 'people are'} already going. They&apos;ll see a note about your changes in the group chat.</Note> : null}
-        {!edit && mine.length ? (
+        {!edit && fromReady ? (
+          <Note tone="info" icon="zap">
+            Ready plan: just pick when and where. Everything else is filled in, and you can change any of it.
+            {fromReady.want ? ` ${fromReady.want} ${fromReady.want === 1 ? 'person' : 'people'} nearby said they'd join and will hear about it.` : ''}
+          </Note>
+        ) : null}
+        {!edit && (mine.length || readies.length) ? (
           <>
-            <Label>Start from a past plan (optional)</Label>
+            <Label>Start from (optional)</Label>
             <Wrap>
-              <Chip label="Start fresh" on={!from} onPress={() => fill(null)} />
+              <Chip label="Start fresh" on={!from && !fromReady} onPress={() => fill(null)} />
+              {readies.map(x => <Chip key={x.id} icon="zap" label={short(x.desc)} on={fromReady?.key === x.key} onPress={() => fillReady(x)} />)}
               {mine.map(a => <Chip key={a.id} label={short(a.desc)} on={from === a.id} onPress={() => fill(a)} />)}
             </Wrap>
           </>
@@ -120,7 +143,8 @@ export default function Post() {
         <Stepper value={dur} label="How long it takes" min={1} max={24} onChange={setDur} unit={durTxt} />
         <P small mute style={{ marginTop: -8, marginBottom: 14 }}>When it&apos;s over, we&apos;ll ask you who came.</P>
 
-        <PlacePicker label="Where" mode="venue" value={venue} picked={!!ll} near={homeLL(m)} placeholder="Café, cinema or venue"
+        <PlacePicker label="Where" mode="venue" value={venue} picked={!!ll} near={homeLL(m)}
+          placeholder={fromReady ? `${fromReady.venue} near you` : 'Café, cinema or venue'}
           onChange={v => { setVenue(v); setLl(null); }} onPick={p => { setVenue(p.label); setLl(p.ll); }}
           hint="Shows on the map" />
         {/* a venue that isn't in the list: ask which area it's in, then it reads "Name, Area" and is pinned there (areaPicked in web/app.js) */}
