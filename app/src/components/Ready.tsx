@@ -70,7 +70,7 @@ export function ReadySheet({ t: tpl, onClose }: { t: Tpl | null; onClose: () => 
         <Meta icon="credit-card" text={COST[tpl.cost]} />
       </View>
       {want ? <P small style={{ color: t.accink, fontWeight: '700', marginBottom: 8 }}>{want}</P> : null}
-      <P small mute style={{ marginBottom: 14 }}>A ready plan is an idea, not a meetup: nobody is going until someone hosts it. Host it and you pick the day, the place and who comes.</P>
+      <P small mute style={{ marginBottom: 14 }}>Nobody's going yet. Host it and pick when and where.</P>
 
       {live.length ? (
         <View style={{ marginBottom: 14 }}>
