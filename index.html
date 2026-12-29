@@ -6,7 +6,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Overhere: find people to do things with</title>
-<meta name="description" content="Go out and meet people. Join small plans near you: treks, gigs, game nights, picnics. You choose who comes. Not a dating app.">
+<meta name="description" content="Go out and meet people. Join small plans near you: treks, gigs, game nights, picnics. You choose who comes.">
 <meta name="theme-color" content="#3F7D4E">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -139,20 +139,16 @@ header:not(.sc):not(.solid) .btn.sm{background:#fff;color:#14110D}
 /* keep the people in frame when a cell crops its photo */
 .mosaic img:nth-child(2){object-position:50% 45%}.mosaic img:nth-child(4){object-position:50% 45%}.mosaic img:nth-child(5){object-position:50% 8%}
 .hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,7,.55) 0,rgba(12,10,7,0) 22%,rgba(12,10,7,.15) 45%,rgba(12,10,7,.82) 100%)}
-.hin{padding-bottom:clamp(28px,4vw,56px);display:grid;grid-template-columns:1fr auto;align-items:end;gap:24px}
+.hin{padding-bottom:clamp(28px,4vw,56px);width:100%}
 .hero h1{font-size:clamp(54px,9.6vw,158px);line-height:.88;letter-spacing:-.055em;font-weight:800;margin:0 0 22px;text-shadow:0 2px 30px rgba(0,0,0,.25)}
 .hero h1 em{font-style:normal;color:#B8E0BF}
 .hero p.lead{font-size:clamp(17px,1.5vw,21px);color:rgba(255,255,255,.88);max-width:24em;margin:0 0 24px}
 .ctas{display:flex;flex-wrap:wrap;gap:8px}
-.trust{display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;color:rgba(255,255,255,.9);text-align:right}
-.trust span{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}.trust .i{color:#B8E0BF}
 @media(max-width:760px){
   .hero{min-height:92svh}
   .mosaic{grid-template-columns:1fr 1fr;grid-template-rows:1.3fr 1fr 1fr}
   .mosaic img:first-child{grid-row:auto;grid-column:span 2}
   .mosaic img:nth-child(n+6){display:none}
-  .hin{grid-template-columns:1fr}
-  .trust{flex-direction:row;flex-wrap:wrap;gap:6px 16px;text-align:left}
 }
 
 section{padding-block:clamp(64px,8vw,120px)}
@@ -331,24 +327,23 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
       <p class="lead up">Small plans near you, with people who want to go too.</p>
       <div class="ctas up"><a class="btn light" href="#join" data-mode="up">Find your people</a><a class="btn ghost" href="#out">See what's on</a></div>
     </div>
-    <div class="trust up"><span><svg class="i"><use href="#i-users"/></svg>Not a dating app</span></div>
   </div>
 </div>
 
 <section id="out" aria-labelledby="h_out">
   <div class="wrap head rv"><div><h2 id="h_out">What's on out there</h2><p class="sub">Pick one. Someone's already going.</p></div><div class="rnav"><button class="rb" type="button" id="r_prev" aria-label="Previous" aria-controls="rail"><svg class="i"><use href="#i-chevron-left"/></svg></button><button class="rb" type="button" id="r_next" aria-label="Next" aria-controls="rail"><svg class="i"><use href="#i-chevron-right"/></svg></button><a class="btn" href="#join" data-mode="up">Join a plan</a></div></div>
   <div class="rail rv" id="rail" tabindex="0" aria-label="Things people do on Overhere. Scroll sideways for more.">
-    <figure class="tile"><img src="img/people/himtrek.webp" alt="A line of hikers on a hillside below snowy peaks in Himachal" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Sun, 6 am</small>Treks</figcaption></figure>
-    <figure class="tile"><img src="img/people/gamenight.webp" alt="Friends round a table playing a board game" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Thu, 8 pm</small>Game nights</figcaption></figure>
-    <figure class="tile"><img src="img/people/rafting.webp" alt="A raft full of people paddling on the Ganga at Rishikesh" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Weekend</small>Rafting</figcaption></figure>
+    <figure class="tile"><img src="img/people/trek-p.webp" alt="Trekkers with backpacks climbing a trail towards snowy Himalayan peaks" loading="lazy" draggable="false" width="1080" height="1440"><figcaption><small>Sun, 6 am</small>Treks</figcaption></figure>
+    <figure class="tile"><img src="img/people/gamenight-p.webp" alt="Friends cheering over a board game" loading="lazy" draggable="false" width="1080" height="1440"><figcaption><small>Thu, 8 pm</small>Game nights</figcaption></figure>
+    <figure class="tile"><img src="img/people/rafting-p.webp" alt="A rafting crew in helmets raising their paddles on a blue river" loading="lazy" draggable="false" width="1080" height="1440"><figcaption><small>Weekend</small>Rafting</figcaption></figure>
     <figure class="tile"><img src="img/people/cafe.webp" alt="People chatting at busy café tables outdoors" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>This evening</small>Café hangouts</figcaption></figure>
     <figure class="tile"><img src="img/people/hillwalk.webp" alt="Two women walking a path through a green valley" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Sat morning</small>Hill walks</figcaption></figure>
     <figure class="tile"><img src="img/people/snowhike.webp" alt="Hikers walking through snowy woods" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Winter</small>Snow hikes</figcaption></figure>
     <figure class="tile"><img src="img/people/picnic2.webp" alt="Friends and families having a picnic on the grass" loading="lazy" draggable="false" width="720" height="960"><figcaption><small>Sunday</small>Picnics</figcaption></figure>
     <figure class="tile"><img src="img/people/skate.webp" alt="A skateboarder rolling across a plaza" loading="lazy" draggable="false" width="1000" height="750"><figcaption><small>Today</small>Skating</figcaption></figure>
     <figure class="tile"><img src="img/people/cricket.webp" alt="Kids playing cricket on a beach" loading="lazy" draggable="false" width="1000" height="750"><figcaption><small>Tomorrow</small>Cricket</figcaption></figure>
-    <figure class="tile"><img src="img/plans/karaoke.webp" alt="A microphone close up" loading="lazy" draggable="false" width="1200" height="800"><figcaption><small>Fri, 9 pm</small>Karaoke</figcaption></figure>
-    <figure class="tile"><img src="img/people/cowork.webp" alt="Two people working on laptops at one table" loading="lazy" draggable="false" width="1000" height="667"><figcaption><small>Weekdays</small>Cowork</figcaption></figure>
+    <figure class="tile"><img src="img/people/karaoke-p.webp" alt="Friends singing into a microphone under a neon karaoke sign" loading="lazy" draggable="false" width="1080" height="1440"><figcaption><small>Fri, 9 pm</small>Karaoke</figcaption></figure>
+    <figure class="tile"><img src="img/people/cowork-p.webp" alt="People working on laptops round a shared table" loading="lazy" draggable="false" width="1080" height="1440"><figcaption><small>Weekdays</small>Cowork</figcaption></figure>
   </div>
 </section>
 
@@ -506,7 +501,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 <main id="main" hidden></main>
 
 <footer><div class="wrap">
-  <span><b style="color:var(--ink)">Overhere</b>. Not a dating app.</span>
+  <span><b style="color:var(--ink)">Overhere Activity Platforms</b></span>
   <nav aria-label="Footer"><a href="terms">Terms</a><a href="guidelines">Community guidelines</a><a href="privacy">Privacy policy</a><a href="copyright">Copyright</a><a href="credits">Photo credits</a><button type="button" id="t_fb">Feedback</button></nav>
 </div></footer>
 
