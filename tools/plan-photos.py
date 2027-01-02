@@ -4,7 +4,7 @@
     python tools/plan-photos.py
 
 It writes
-  - the PHOTO_BANK block in app.js (between the "PHOTO_BANK" marker comments)
+  - the PHOTO_BANK block in js/data.js (between the "PHOTO_BANK" marker comments)
   - app/src/lib/photoFiles.ts (the app's require() list and the same bank)
   - app/assets/plans/*.webp (copies of img/plans/*.webp for the app)
   - the "More plan photos" list in credits.html (between the marker comments), for photos the page doesn't list yet
@@ -53,7 +53,7 @@ def main():
     bank = load()
     rows = [[p['k'], p['cats'], p['tags'], p['def'], p['title'], p['by'], p['lic'], p['licUrl'], p['src']] for p in bank]
     # website
-    js = os.path.join(WEB, 'app.js')
+    js = os.path.join(WEB, 'js', 'data.js')
     s = open(js, encoding='utf-8').read()
     body = '\nconst PHOTO_BANK=' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + \
            '.map(([k,cats,tags,def,title,by,lic,licUrl,src])=>({k,cats,tags,def,title,by,lic,licUrl,src}));\n'

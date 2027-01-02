@@ -338,6 +338,7 @@ input[aria-invalid=true],input[aria-invalid=true]:focus{border-color:var(--bad)}
 .ov.growing{animation:none}.ov.growing .sheet{position:relative;z-index:1;animation:none}
 .pgrow{position:absolute;z-index:0;background:var(--card);overflow:hidden;box-shadow:0 30px 60px rgba(26,26,26,.32);pointer-events:none}
 .pgp{position:absolute;background-size:cover;background-position:center}
+.ov .pgrow .sheet,.pgrow .pgc{position:absolute;z-index:auto;left:0;top:0;margin:0;max-width:none;max-height:none;transform-origin:0 0}.pgrow .pgc{box-shadow:none;transition:none;visibility:visible}
 @keyframes fade{from{opacity:0}}
 @keyframes up{from{transform:translateY(24px);opacity:.6}}
 .sh{display:flex;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
@@ -609,6 +610,15 @@ a.btn{text-decoration:none}
 <div id="shell"><div id="screen"></div><div id="toast"></div></div>
 <script src="vendor/supabase/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok"></script>
 <script src="config.js"></script>
+<script src="shared.js"></script>
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/places.js"></script>
+<script src="js/server.js"></script>
+<script src="js/tabs.js"></script>
+<script src="js/sheets.js"></script>
+<script src="js/signin.js"></script>
+<script src="js/photo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

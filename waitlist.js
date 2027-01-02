@@ -2,8 +2,7 @@
 /* The waitlist page: the form, the "check your inbox" screen, and the page the email's "Confirm my place" button opens
    (waitlist?confirm=...), which puts them on the list. Everything goes through the "waitlist" Edge Function, which checks
    it all again and sends both emails. */
-const CFG=window.APP_CONFIG||{};
-const FN=(CFG.SUPABASE_URL||'').replace(/\/+$/,'').replace(/\/rest\/v1$/,'')+'/functions/v1/waitlist';
+const FN=SB_URL+'/functions/v1/waitlist';
 const $=id=>document.getElementById(id);
 const OFFLINE="We couldn't reach Overhere. Check your connection and try again.";
 

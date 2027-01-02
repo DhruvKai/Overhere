@@ -1,4 +1,4 @@
-/* The map engine behind Discover's map, on the website (drawMap in app.js) and in the app (components/PlanMap.tsx,
+/* The map engine behind Discover's map, on the website (drawMap in js/tabs.js) and in the app (components/PlanMap.tsx,
    whose WebView loads this file from the site). Google Maps when a browser key is given, otherwise Leaflet over
    OpenStreetMap, as before. Both give the same few calls, so the pins, bubbles and preview code is written once:
 

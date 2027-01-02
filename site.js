@@ -1,12 +1,10 @@
 "use strict";
-const CFG=window.APP_CONFIG||{};
 const REMOTE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY);
 const CONSENT_VERSION='v1';
 const PKEY='overhere_participant',LKEY='overhere_local_data';
 /* One-time move of browser data saved under the app's old name (Tagalong). */
 try{[['tagalong_participant',PKEY],['tagalong_local_data',LKEY]].forEach(([o,n])=>{const v=localStorage.getItem(o);if(v===null)return;if(localStorage.getItem(n)===null)localStorage.setItem(n,v);localStorage.removeItem(o)})}catch(e){}
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 const getP=()=>{try{return JSON.parse(localStorage.getItem(PKEY))}catch(e){return null}};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,7 +14,7 @@ async function store(table,row){
   if(REMOTE){
     const headers={apikey:CFG.SUPABASE_ANON_KEY,'Content-Type':'application/json',Prefer:'return=minimal'};
     if(CFG.SUPABASE_ANON_KEY.startsWith('eyJ'))headers.Authorization='Bearer '+CFG.SUPABASE_ANON_KEY; // legacy JWT-style anon key only
-    const r=await fetch(CFG.SUPABASE_URL.replace(/\/+$/,'').replace(/\/rest\/v1$/,'')+'/rest/v1/'+table,{method:'POST',headers,body:JSON.stringify(row)});
+    const r=await fetch(SB_URL+'/rest/v1/'+table,{method:'POST',headers,body:JSON.stringify(row)});
     if(r.status===409)return 'duplicate';
     if(!r.ok)throw new Error('Could not save ('+r.status+'). Please try again.');
     return 'ok';
@@ -34,7 +32,7 @@ async function sendFeedback(row){
   const headers={apikey:CFG.SUPABASE_ANON_KEY,'Content-Type':'application/json'};
   const tok=sessionToken()||(CFG.SUPABASE_ANON_KEY.startsWith('eyJ')?CFG.SUPABASE_ANON_KEY:null);
   if(tok)headers.Authorization='Bearer '+tok;
-  const r=await fetch(CFG.SUPABASE_URL.replace(/\/+$/,'').replace(/\/rest\/v1$/,'')+'/rest/v1/rpc/send_feedback',{method:'POST',headers,body:JSON.stringify({p:row})});
+  const r=await fetch(SB_URL+'/rest/v1/rpc/send_feedback',{method:'POST',headers,body:JSON.stringify({p:row})});
   if(!r.ok){const t=await r.text();throw new Error(/"message":"([^"]+)"/.exec(t)?.[1]||'Could not save ('+r.status+'). Please try again.')}
 }
 function download(){
@@ -124,9 +122,8 @@ if('IntersectionObserver' in window){
 /* ---------- welcome page: the swipe demo ---------- */
 /* The same gesture as the app's Swipe tab, on example cards: drag (or the buttons, or ← →) sends the top card
    away, and it goes to the back of the pile so the demo never runs out. */
-(function deck(){
-  const stack=$('#stack');if(!stack)return;
-  const cap=$('#dcap'),cards=()=>[...stack.querySelectorAll('.card')];
+document.querySelectorAll('.stack').forEach(stack=>{
+  const acts=stack.closest('.demo'),cap=$('#dcap'),hint=cap.textContent,cards=()=>[...stack.querySelectorAll('.card')];
   let order=cards(),busy=false,drag=null;
   const place=()=>order.forEach((c,i)=>{c.dataset.pos=i<3?String(i):'h';c.style.transform='';untilt(c);c.setAttribute('aria-hidden',String(i>0))});
   /* 3D: the top card leans towards the mouse, and a glare follows the mouse or your finger (CSS in index.html) */
@@ -143,7 +140,7 @@ if('IntersectionObserver' in window){
     stamp(c,dir*120);
     c.style.transition=calm?'none':'transform .42s cubic-bezier(.4,0,.2,1),opacity .42s';
     c.style.transform=`translateX(${dir*130}%) rotate(${dir*18}deg)`;c.style.opacity='0';
-    cap.innerHTML=dir>0?`Asked to join. <b>${esc(host)}</b> decides who comes.`:'Skipped. Plans you skip don\'t come back.';
+    cap.innerHTML=dir>0?`Asked to join. <b>${esc(host)}</b> decides who comes.`:esc(hint);
     setTimeout(()=>{
       order.push(order.shift());
       c.style.transition='none';c.style.opacity='';stamp(c,0);place();
@@ -166,13 +163,13 @@ if('IntersectionObserver' in window){
   const end=e=>{
     if(!drag||e.pointerId!==drag.id)return;
     const c=order[0],dx=drag.dx;drag=null;c.classList.remove('drag');
-    if(Math.abs(dx)>90)fling(dx>0?1:-1);else{c.style.transform='';stamp(c,0)}
+    if(Math.abs(dx)>Math.min(90,stack.offsetWidth*.35))fling(dx>0?1:-1);else{c.style.transform='';stamp(c,0)}
   };
   stack.addEventListener('pointerup',end);stack.addEventListener('pointercancel',end);
   stack.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();fling(1)}else if(e.key==='ArrowLeft'){e.preventDefault();fling(-1)}});
-  $('#d_yes').onclick=()=>fling(1);$('#d_no').onclick=()=>fling(-1);
+  acts.querySelector('.rb.go').onclick=()=>fling(1);acts.querySelector('.rb:not(.go)').onclick=()=>fling(-1);
   place();
-})();
+});
 
 /* ---------- welcome page: the activity cards ---------- */
 /* A trackpad or a finger scrolls the row sideways by itself; a mouse gets the arrows, and can drag the row. */
@@ -236,8 +233,6 @@ if('IntersectionObserver' in window){
    sessionStorage (this tab only, cleared by the app as soon as it reads it), never in the address. */
 const HANDOFF='overhere_handoff';
 let mode='up';
-const phoneDigits=s=>{const d=s.replace(/\D/g,'');return (d.length>10?d.replace(/^(91|0)(?=\d{10}$)/,''):d).slice(0,10)};
-const phoneProblem=n=>!n?'Enter your mobile number':n.length<10?'Enter all 10 digits':!/^[6-9]/.test(n)?'Indian mobile numbers start with 6, 7, 8 or 9':'';
 const emailProblem=v=>!v?'Enter your email':!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(v)?'That doesn\'t look like an email address. Check for typos.':'';
 const via=()=>document.querySelector('input[name=via]:checked')?.value||'email';
 /* A new account starts in the app with a few questions (interests, free times, age, gender) and gives its phone
@@ -297,4 +292,4 @@ if(signedIn){
 $('#logo').onclick=()=>{if(view!=='home')nav('home');window.scrollTo({top:0,behavior:calm?'auto':'smooth'})};
 $('#t_fb').onclick=()=>nav('feedback');
 if(location.hash==='#admin')nav('admin');else if(fromApp)nav('feedback');   // demo accounts: no tab, opened from /addmin
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));   // after the page's own photos

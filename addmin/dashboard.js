@@ -1,9 +1,7 @@
 "use strict";
-const CFG=window.APP_CONFIG||{};
 const REMOTE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY);
 const LKEY='overhere_local_data';
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>Number(n||0).toLocaleString('en-IN');
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+Number(b||0),0);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
@@ -26,7 +24,7 @@ async function fetchStats(){
   const h={apikey:CFG.SUPABASE_ANON_KEY,'Content-Type':'application/json'};
   if(CFG.SUPABASE_ANON_KEY.startsWith('eyJ'))h.Authorization='Bearer '+CFG.SUPABASE_ANON_KEY;
   let r;
-  try{r=await fetch(CFG.SUPABASE_URL.replace(/\/+$/,'').replace(/\/rest\/v1$/,'')+'/rest/v1/rpc/admin_stats',{method:'POST',headers:h,body:JSON.stringify({pass:PASS})})}
+  try{r=await fetch(SB_URL+'/rest/v1/rpc/admin_stats',{method:'POST',headers:h,body:JSON.stringify({pass:PASS})})}
   catch(e){throw new Error("Couldn't reach Supabase. Check your internet connection and try again.")}
   if(r.ok){const j=await r.json();if(j&&j.error)throw new Error(/wrong password/i.test(j.error)?'Wrong password.':j.error);return j}
   const t=await r.text();
@@ -35,11 +33,10 @@ async function fetchStats(){
   throw new Error('Could not load ('+r.status+'). Try again.');
 }
 /* Human review: people who used all 5 tries at a face or ID check. Returns null if schema-app.sql has not been run yet. */
-const BASE=(CFG.SUPABASE_URL||'').replace(/\/+$/,'').replace(/\/rest\/v1$/,'');
 async function rpc(fn,body){
   const h={apikey:CFG.SUPABASE_ANON_KEY,'Content-Type':'application/json'};
   if(CFG.SUPABASE_ANON_KEY.startsWith('eyJ'))h.Authorization='Bearer '+CFG.SUPABASE_ANON_KEY;
-  const r=await fetch(BASE+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)});
+  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)});
   const t=await r.text();
   if(!r.ok)throw new Error(/"message":"([^"]+)"/.exec(t)?.[1]||'Could not load ('+r.status+')');
   const j=t?JSON.parse(t):null;
@@ -55,7 +52,7 @@ const FACE_REVIEW_FN=false;
 async function faceReview(body){
   const h={apikey:CFG.SUPABASE_ANON_KEY,'Content-Type':'application/json'};
   if(CFG.SUPABASE_ANON_KEY.startsWith('eyJ'))h.Authorization='Bearer '+CFG.SUPABASE_ANON_KEY;
-  const r=await fetch(BASE+'/functions/v1/face-review',{method:'POST',headers:h,body:JSON.stringify({pass:PASS,...body})});
+  const r=await fetch(SB_URL+'/functions/v1/face-review',{method:'POST',headers:h,body:JSON.stringify({pass:PASS,...body})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||j.error)throw new Error(j.error||'Could not reach the face-review function ('+r.status+')');
   return j;
@@ -67,7 +64,7 @@ function reviewPanel(rv,fr){
   if(!rv)return '';
   const KIND={face:'Face check',kyc:'ID check'};
   return panel('Needs human review',rv.length?rv.length+' waiting':'nobody waiting',rv.length?`<p class="small mute">These people used up their tries at a check twice: 5 tries, a quiet 1-hour wait (they are only told 'a few hours'), then 5 more. Each time after that, the check is paused for 24 hours; after that they get 5 new tries, but they stay here until you decide. Tries include cancelled or broken scans; the best score is the provider's confidence (0–100, 80 passes) that it was a live person. For a face check, the first two pictures are their profile photos (what their face had to match), and the smaller ones are frames from their failed scans: compare them. Approve if you are sure it is the same real person, or ask them to try again (they get 5 new tries straight away). Deciding deletes the scan frames. People may also email admin@overhere.social about it.</p>${fr===null?'<div class="err">The scan frames could not load. Is the face-review Edge Function deployed?</div>':''}`
-    +rv.map(x=>`<div class="rv">${x.kind==='face'?[x.photo,x.photo2].map((ph,i)=>/^[0-9a-f-]{36}\/[0-9a-z]{16}\.jpg$/.test(ph||'')?`<img class="rvp" src="${esc(BASE+'/storage/v1/object/public/avatars/'+ph)}" alt="Photo ${i+1} of ${esc(x.name)}" width="56" height="56">`:`<span class="rvp none" title="No photo ${i+1}">?</span>`).join(''):''}${x.kind==='face'?((fr&&fr[x.user])||[]).filter(f=>SIGNED.test(f.url)).map(f=>`<a href="${esc(f.url)}" target="_blank" rel="noopener" title="Failed scan, ${esc(when(f.at))}"><img class="rvf" src="${esc(f.url)}" alt="Frame from a failed scan by ${esc(x.name)}, ${esc(when(f.at))}" width="44" height="44"></a>`).join(''):''}<span class="who"><b>${esc(x.name)}</b> · ${esc(KIND[x.kind]||x.kind)} · since ${esc(when(x.since))}${x.attempts!=null?` · ${+x.attempts} tries, ${+x.fails} failed${x.best!=null?`, best score ${Math.round(x.best)}`:''}`:''}${x.rounds>1?` · used up their tries ${+x.rounds} times`:''} · ${x.until?`paused until ${esc(when(x.until))}`:'can try again now'}</span>
+    +rv.map(x=>`<div class="rv">${x.kind==='face'?[x.photo,x.photo2].map((ph,i)=>/^[0-9a-f-]{36}\/[0-9a-z]{16}\.jpg$/.test(ph||'')?`<img class="rvp" src="${esc(SB_URL+'/storage/v1/object/public/avatars/'+ph)}" alt="Photo ${i+1} of ${esc(x.name)}" width="56" height="56">`:`<span class="rvp none" title="No photo ${i+1}">?</span>`).join(''):''}${x.kind==='face'?((fr&&fr[x.user])||[]).filter(f=>SIGNED.test(f.url)).map(f=>`<a href="${esc(f.url)}" target="_blank" rel="noopener" title="Failed scan, ${esc(when(f.at))}"><img class="rvf" src="${esc(f.url)}" alt="Frame from a failed scan by ${esc(x.name)}, ${esc(when(f.at))}" width="44" height="44"></a>`).join(''):''}<span class="who"><b>${esc(x.name)}</b> · ${esc(KIND[x.kind]||x.kind)} · since ${esc(when(x.since))}${x.attempts!=null?` · ${+x.attempts} tries, ${+x.fails} failed${x.best!=null?`, best score ${Math.round(x.best)}`:''}`:''}${x.rounds>1?` · used up their tries ${+x.rounds} times`:''} · ${x.until?`paused until ${esc(when(x.until))}`:'can try again now'}</span>
       <button class="btn sec" data-rv="${esc(x.user)}" data-k="${esc(x.kind)}" data-ok="0">Ask to try again</button><button class="btn" data-rv="${esc(x.user)}" data-k="${esc(x.kind)}" data-ok="1">Approve</button></div>`).join('')
     :'<p class="empty">No one is waiting for review.</p>')+'<div style="height:16px"></div>';
 }
@@ -78,7 +75,7 @@ function reviewPanel(rv,fr){
 async function fetchReports(){if(!REMOTE)return null;try{return await rpc('admin_reports',{pass:PASS})}catch(e){return null}}
 const URGENT=['Made me feel unsafe','Check-in: something went wrong'];
 const OUTCOME={dismissed:'dismissed',warned:'warned',suspended:'suspended'};
-const avatar=(ph,name)=>/^[0-9a-f-]{36}\/[0-9a-z]{16}\.jpg$/.test(ph||'')?`<img class="rvp" src="${esc(BASE+'/storage/v1/object/public/avatars/'+ph)}" alt="${esc(name)}" width="56" height="56">`:`<span class="rvp none" aria-hidden="true">${esc((name||'?')[0])}</span>`;
+const avatar=(ph,name)=>/^[0-9a-f-]{36}\/[0-9a-z]{16}\.jpg$/.test(ph||'')?`<img class="rvp" src="${esc(SB_URL+'/storage/v1/object/public/avatars/'+ph)}" alt="${esc(name)}" width="56" height="56">`:`<span class="rvp none" aria-hidden="true">${esc((name||'?')[0])}</span>`;
 /* What each report is about, from its reason and what it points at: a label on each one and the filters. */
 const KIND={message:'Message',profile:'Person',plan:'Plan',checkin:'Check-in',removed:'Removed by host',left:'Left the plan',noshow:'No-show'};
 const kindOf=r=>r.reason.startsWith('Removed: ')?'removed':r.reason.startsWith('Check-in:')?'checkin':r.reason.startsWith('Opted out')?'left'
