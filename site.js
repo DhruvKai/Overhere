@@ -122,9 +122,11 @@ if('IntersectionObserver' in window){
 /* ---------- welcome page: the swipe demo ---------- */
 /* The same gesture as the app's Swipe tab, on example cards: drag (or the buttons, or ← →) sends the top card
    away, and it goes to the back of the pile so the demo never runs out. */
-document.querySelectorAll('.stack').forEach(stack=>{
-  const acts=stack.closest('.demo'),cap=$('#dcap'),hint=cap.textContent,cards=()=>[...stack.querySelectorAll('.card')];
-  let order=cards(),busy=false,drag=null;
+const stacks=[...document.querySelectorAll('.stack')],onePile=matchMedia('(max-width:640px) and (orientation:portrait)');   // the same size as in index.html
+const piles=stacks.map(s=>[...s.querySelectorAll('.card')]);
+stacks.forEach((stack,n)=>{
+  const acts=stack.closest('.demo'),cap=$('#dcap'),hint=cap.textContent,own=piles[n];
+  let order=own,busy=false,drag=null;
   const place=()=>order.forEach((c,i)=>{c.dataset.pos=i<3?String(i):'h';c.style.transform='';untilt(c);c.setAttribute('aria-hidden',String(i>0))});
   /* 3D: the top card leans towards the mouse, and a glare follows the mouse or your finger (CSS in index.html) */
   const tilt=(c,e)=>{
@@ -168,7 +170,12 @@ document.querySelectorAll('.stack').forEach(stack=>{
   stack.addEventListener('pointerup',end);stack.addEventListener('pointercancel',end);
   stack.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();fling(1)}else if(e.key==='ArrowLeft'){e.preventDefault();fling(-1)}});
   acts.querySelector('.rb.go').onclick=()=>fling(1);acts.querySelector('.rb:not(.go)').onclick=()=>fling(-1);
-  place();
+  /* on a phone only the first pile shows, with every pile's cards; turning the phone deals them out again */
+  const deal=()=>{
+    if(onePile.matches&&n)return;
+    drag=null;order=onePile.matches?piles.flat():[...own];stack.append(...order);order.forEach(c=>c.classList.remove('drag'));place();
+  };
+  onePile.addEventListener('change',deal);deal();
 });
 
 /* ---------- welcome page: the activity cards ---------- */

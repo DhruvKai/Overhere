@@ -31,7 +31,8 @@
   let i=0;
   setInterval(()=>{
     if(document.hidden||Date.now()-seen<4000||$('#join').contains(document.activeElement))return;
-    i++;if(scrollY<innerHeight)lookAt(stacks[i%2]);else lookAt($('#join .box'),i%2?-.6:1.6);
+    i++;if(scrollY<innerHeight)stacks[1].offsetWidth?lookAt(stacks[i%2]):lookAt(stacks[0],i%2?-.3:1.3);   // one pile on a phone: from side to side
+    else lookAt($('#join .box'),i%2?-.6:1.6);
   },1800);
 })();
 
