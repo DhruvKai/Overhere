@@ -264,8 +264,10 @@ function Frame({ id, o, children }: { id: string; o: Origin; children: ReactNode
     return { opacity: card, transform: [{ translateX: (w - b.w * cs) / 2 / sc }, { scale: cs / sc }] };
   });
 
+  /* gone hides it all in the same update that ends it: on Android that update first puts the animated views back to an
+     older, half-faded moment, which showed as a flash on the card just as it landed */
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={[StyleSheet.absoluteFill, gone && s.gone]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dim]} />
       <Animated.View onLayout={laidOut} style={[s.clip, { left: px, width: pw }, s.origin, win]}>
         <Animated.View style={[StyleSheet.absoluteFill, s.clip, { backgroundColor: t.bg }, page]}>
@@ -285,4 +287,5 @@ const s = StyleSheet.create({
   clip: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
   origin: { transformOrigin: 'left top' },
   copy: { position: 'absolute', left: 0, top: 0 },
+  gone: { opacity: 0 },
 });
