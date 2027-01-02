@@ -4,5 +4,4 @@ include: [".well-known"]
 # app/ is the phone app's source code (Expo), not part of the website. Leaving it out also lets /app open app.html
 # (clean URLs): with an app folder published, /app would point at that folder instead.
 # tests/ is only for checking the website before it goes live.
-# home.html is a draft of the new home page (it uses home.js); it replaces index.html once approved.
-exclude: ["app/", "tests/", "home.html"]
+exclude: ["app/", "tests/"]
