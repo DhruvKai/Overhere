@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
-import { useGrow } from '@/components/Grow';
+import { useFace, useGrow } from '@/components/Grow';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type ViewInstance, type TextInputProps, type ViewStyle } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { introClock, introLogo } from '@/components/Intro';
@@ -221,7 +221,7 @@ export function PwField(p: Omit<ComponentProps<typeof Field>, 'secureTextEntry' 
 export function Chip({ label, on, onPress, icon, disabled }: { label: string; on?: boolean; onPress?: () => void; icon?: IconName; disabled?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={onPress} disabled={disabled}
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }} onPress={onPress} disabled={disabled} hitSlop={3}
       style={[s.chip, { backgroundColor: on ? t.acc2 : t.chip, borderColor: on ? t.acc : t.line }, disabled && { opacity: 0.4 }]}>
       {icon ? <Feather name={icon} size={13} color={on ? t.accink : t.ink2} /> : null}
       <Text style={[s.chipT, { color: on ? t.accink : t.ink2 }]}>{label}</Text>
@@ -251,7 +251,7 @@ export function Note({ icon = 'alert-triangle', tone = 'warn', style, onClose, c
       <Feather name={icon} size={16} color={fg} style={{ marginTop: 2 }} />
       <Text style={{ flex: 1, color: fg, fontSize: 14, lineHeight: 20 }}>{children}</Text>
       {onClose ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={{ marginTop: 1 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={15} style={{ marginTop: 1 }}>
           <Feather name="x" size={18} color={fg} />
         </Pressable>
       ) : null}
@@ -316,24 +316,24 @@ export function Avatar({ m, id, size = 36 }: { m: Model; id: string; size?: numb
   );
 }
 
-/* light: the pill sits on a fixed white background (the swipe card's photo), so it keeps the light colours in dark mode */
-export function CatPill({ cat, tint, light }: { cat: Cat; tint?: boolean; light?: boolean }) {
+/* bare: no padding, to line up with the text under it in a list. light: the pill sits on a fixed white background (the swipe card's photo), so it keeps the light colours in dark mode */
+export function CatPill({ cat, tint, light, bare }: { cat: Cat; tint?: boolean; light?: boolean; bare?: boolean }) {
   const t = useTheme(), c = CATS[cat];
   const fg = t.dark && !light ? c.fgDark : c.fg;
   return (
-    <View style={[s.cat, tint && { backgroundColor: t.dark ? c.bgDark : c.bg }]}>
+    <View style={[s.cat, bare && { paddingHorizontal: 0 }, tint && { backgroundColor: t.dark ? c.bgDark : c.bg }]}>
       <Feather name={c.icon} size={12} color={fg} />
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{c.label}</Text>
+      <Text style={{ color: fg, fontSize: 13, fontWeight: '700' }}>{c.label}</Text>
     </View>
   );
 }
 
-export function Meta({ icon, text }: { icon: IconName; text: string }) {
+export function Meta({ icon, text, lines = 1 }: { icon: IconName; text: string; lines?: number }) {
   const t = useTheme();
   return (
-    <View style={s.meta}>
-      <Feather name={icon} size={13} color={t.mute} />
-      <Text style={{ color: t.mute, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>{text}</Text>
+    <View style={[s.meta, lines > 1 && { alignItems: 'flex-start' }]}>
+      <Feather name={icon} size={13} color={t.mute} style={lines > 1 && { marginTop: 2.5 }} />
+      <Text style={{ color: t.mute, fontSize: 13, flexShrink: 1 }} numberOfLines={lines}>{text}</Text>
     </View>
   );
 }
@@ -357,18 +357,27 @@ export function PlanRow({ m, a, onPress, right, here }: { m: Model; a: Plan; onP
   const grow = useGrow();
   const row = useRef<ViewInstance>(null);
   const km = here ? kmBetween(here, geo(a)) : kmAway(m, a);
-  return (
-    <Pressable ref={row} accessibilityRole="button" accessibilityLabel={a.desc}
-      onPress={() => grow.open(row, { id: a.id, radius: R }, onPress)}
-      style={({ pressed }) => [s.row, { backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
+  const look = [s.row, { backgroundColor: t.card, borderColor: t.line }];
+  const inside = (
+    <>
       <Image source={photoOf(a)} style={s.thumb} contentFit="cover" transition={150} />
       <View style={{ flex: 1, gap: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><CatPill cat={a.cat} /><Text style={{ color: t.mute, fontSize: 12 }}>{spotTxt(a)}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}><CatPill cat={a.cat} bare /><Text style={{ color: t.mute, fontSize: 13 }}>{spotTxt(a)}</Text></View>
         <Text style={{ color: t.ink, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>{a.desc}</Text>
-        <Meta icon="calendar" text={whenStr(a.when)} />
-        <Meta icon="map-pin" text={placeLine(a) + (km != null ? ` · ${km.toFixed(1)} km` : '')} />
+        <Meta icon="calendar" text={whenStr(a.when)} lines={2} />
+        {/* the distance first, so a long address never cuts it off */}
+        <Meta icon="map-pin" text={(km != null ? `${km.toFixed(1)} km · ` : '') + placeLine(a)} lines={2} />
       </View>
       {right}
+    </>
+  );
+  /* without its outline, which would show inside the taller window on the way; it comes with the real row */
+  const face = useFace(a.id, () => <View style={[look, { flex: 1, borderColor: 'transparent' }]}>{inside}</View>);
+  return (
+    <Pressable ref={row} accessibilityRole="button" accessibilityLabel={a.desc}
+      onPress={() => grow.open({ view: row, face }, { id: a.id, radius: R }, onPress)}
+      style={({ pressed }) => [look, { opacity: pressed ? 0.85 : 1 }]}>
+      {inside}
     </Pressable>
   );
 }
@@ -376,7 +385,7 @@ export function PlanRow({ m, a, onPress, right, here }: { m: Model; a: Plan; onP
 export function Badge({ text, tone = 'info' }: { text: string; tone?: 'ok' | 'bad' | 'warn' | 'info' | 'acc' }) {
   const t = useTheme();
   const [bg, fg] = tone === 'ok' ? [t.okbg, t.ok] : tone === 'bad' ? [t.badbg, t.bad] : tone === 'warn' ? [t.warnbg, t.warn] : tone === 'acc' ? [t.acc2, t.accink] : [t.infobg, t.info];
-  return <View style={{ backgroundColor: bg, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{text}</Text></View>;
+  return <View style={{ backgroundColor: bg, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: fg, fontSize: 13, fontWeight: '700' }}>{text}</Text></View>;
 }
 
 const s = StyleSheet.create({
@@ -385,7 +394,7 @@ const s = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '700', marginBottom: 6 },
   input: { fontSize: 16, minHeight: 48, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1.5 },
   small: { fontSize: 13 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, minHeight: 42, justifyContent: 'center' },
   chipT: { fontSize: 14, fontWeight: '600' },
   card: { borderRadius: R, borderWidth: 1, padding: 16 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },   // in the middle of the space it's given

@@ -80,7 +80,7 @@ export default function Updates() {
                 {n.tag && !(n.title || '').toLowerCase().includes(n.tag.toLowerCase()) ? <Badge text={n.tag} tone={TONE[n.tone] ?? 'info'} /> : null}
               </View>
               <Text style={{ color: t.ink2, fontSize: 14, lineHeight: 19 }}>{n.text}</Text>
-              <Text style={{ color: t.mute, fontSize: 12 }}>{ago(n.at, now)}</Text>
+              <Text style={{ color: t.mute, fontSize: 13 }}>{ago(n.at, now)}</Text>
             </View>
             {!n.read ? <View accessibilityLabel="Unread" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.acc, marginTop: 6 }} /> : null}
           </Pressable>

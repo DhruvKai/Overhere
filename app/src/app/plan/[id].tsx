@@ -8,14 +8,14 @@ import { GrowPage, PLAN_PHOTO, useGrowPhoto } from '@/components/Grow';
 import { ActionSheetIOS, Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { JoinSheet } from '@/components/JoinSheet';
-import { ReasonSheet } from '@/components/ReasonSheet';
+import { LeaveSheet, RemoveSheet } from '@/components/LeaveRemove';
 import { ReportSheet } from '@/components/ReportSheet';
 import { TrustShareSheet } from '@/components/TrustShareSheet';
 import { Avatar, Badge, BottomBar, Btn, Card, CatPill, Empty, H, Icon, P, type IconName } from '@/components/ui';
 import { api } from '@/lib/api';
 import { INVITE_MISS } from '@/lib/invite';
 import {
-  canSave, COST_S, costSub, durTxt, endOf, inChat, isVer, kmAway, myReq, needRate, nowOf, OPT_OUT, placeLine, REPORT_REASONS, RM_REASONS, saved, short,
+  canSave, COST_S, costSub, durTxt, endOf, inChat, isVer, kmAway, myReq, needRate, nowOf, placeLine, REPORT_REASONS, saved, short,
   signals, spots, tags, trustTxt, uname, whenParts, whenStr,
 } from '@/lib/model';
 import { photoFor, photoOf } from '@/lib/photos';
@@ -38,7 +38,7 @@ export default function PlanScreen() {
   const [asking, setAsking] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [trustShare, setTrustShare] = useState(false);
-  /* leaving, or removing someone, asks for a reason (ReasonSheet) */
+  /* leaving, or removing someone, asks for a reason (LeaveRemove.tsx) */
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const a = m.acts.find(x => x.id === id);
@@ -125,9 +125,9 @@ export default function PlanScreen() {
           {/* Creative Commons photos need their credit; Pexels and Pixabay photos don't, so they only get the note */}
           {(() => { const p = photoFor(a); return /^CC/.test(p.lic) ? (
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(p.src)}>
-              <Text style={{ color: t.mute, fontSize: 11.5 }}>Illustrative photo · {p.title} by {p.by}, {p.lic}</Text>
+              <Text style={{ color: t.mute, fontSize: 13 }}>Illustrative photo · {p.title} by {p.by}, {p.lic}</Text>
             </Pressable>
-          ) : <Text style={{ color: t.mute, fontSize: 11.5 }}>Illustrative photo, not the actual venue</Text>; })()}
+          ) : <Text style={{ color: t.mute, fontSize: 13 }}>Illustrative photo, not the actual venue</Text>; })()}
 
         {inChat(m, a) && a.members.length ? (
           <Card>
@@ -140,7 +140,7 @@ export default function PlanScreen() {
                   <Text style={{ flex: 1, color: t.ink, fontSize: 15 }}>{uname(m, u)}</Text>
                 </Pressable>
                 {mine && !past ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${uname(m, u)}`} hitSlop={8}
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${uname(m, u)}`} hitSlop={15}
                     onPress={() => setRemoving(u)}>
                     <Icon name="user-x" size={18} color={t.mute} />
                   </Pressable>
@@ -252,19 +252,8 @@ export default function PlanScreen() {
       ) : null}
       {asking ? <JoinSheet plan={a} onClose={() => setAsking(false)} /> : null}
       {trustShare ? <TrustShareSheet plan={a} onClose={() => setTrustShare(false)} /> : null}
-      {leaving ? (
-        <ReasonSheet title="Leave this plan?" reasons={OPT_OUT} action="Leave the plan"
-          intro={`You'll leave "${short(a.desc)}" and its group chat, and can't ask to join it again. ${uname(m, a.host)} and the group see your reason.`}
-          note={'"Feel uncomfortable with the group" and "Feel unsafe" stay private: the group only sees that you left, and our team looks at the plan. In danger right now? Call 112.'}
-          onClose={() => setLeaving(false)}
-          onPick={async why => { if (await run(() => api.leaveActivity(a.id, why)) !== undefined) { setLeaving(false); toast('You left the plan'); } }} />
-      ) : null}
-      {removing ? (
-        <ReasonSheet title={`Remove ${uname(m, removing)}?`} reasons={RM_REASONS} action="Remove"
-          intro={`${uname(m, removing)} leaves the group chat and can't ask to join this plan again. They and the group see your reason.`}
-          onClose={() => setRemoving(null)}
-          onPick={async why => { if (await run(() => api.removeMember(a.id, removing, why)) !== undefined) { setRemoving(null); toast('Removed'); } }} />
-      ) : null}
+      {leaving ? <LeaveSheet a={a} onClose={() => setLeaving(false)} /> : null}
+      {removing ? <RemoveSheet a={a} who={removing} onClose={() => setRemoving(null)} /> : null}
       <ReportSheet open={reporting} title="Report this plan" reasons={REPORT_REASONS} target={a.host} act={a.id} onClose={() => setReporting(false)} />
     </>
   );

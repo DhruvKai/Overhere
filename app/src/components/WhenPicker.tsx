@@ -36,7 +36,7 @@ export function WhenPicker({ value, onChange }: { value: Date; onChange: (d: Dat
   };
   const box = (on: boolean) => ({ width: 58, height: 66, borderRadius: 14, borderWidth: 1, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 1,
     backgroundColor: on ? t.acc : t.field, borderColor: on ? t.acc : t.line });
-  const small = (on: boolean) => ({ fontSize: 11.5, fontWeight: '600' as const, color: on ? t.onAcc : t.mute });
+  const small = (on: boolean) => ({ fontSize: 13, fontWeight: '600' as const, color: on ? t.onAcc : t.mute });
 
   return (
     <>
@@ -90,7 +90,7 @@ function TimeSheet({ day, mins, soonest, onPick, onClose }: { day: Date; mins: n
         <View style={[{ backgroundColor: t.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, height: Math.min(height * 0.6, 520), paddingBottom: pad }, column]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: 20, paddingBottom: 8 }}>
             <View style={{ flex: 1 }}><H size={20}>Time</H></View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={onClose}><Icon name="x" size={20} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={14} onPress={onClose}><Icon name="x" size={20} /></Pressable>
           </View>
           <FlatList ref={list} data={TIMES} keyExtractor={x => String(x)} initialScrollIndex={start}
             getItemLayout={(_d, i) => ({ length: ROW, offset: ROW * i, index: i })} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }}
@@ -99,7 +99,7 @@ function TimeSheet({ day, mins, soonest, onPick, onClose }: { day: Date; mins: n
               return (
                 <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} disabled={off} onPress={() => onPick(item)}
                   style={{ height: ROW, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: on ? t.acc2 : 'transparent' }}>
-                  <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? '700' : '400', color: off ? t.ph : on ? t.accink : t.ink }}>{timeTxt(item)}</Text>
+                  <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? '700' : '400', color: on ? t.accink : t.ink, opacity: off ? 0.4 : 1 }}>{timeTxt(item)}</Text>
                   {on ? <Icon name="check" size={18} color={t.acc} /> : null}
                 </Pressable>
               );

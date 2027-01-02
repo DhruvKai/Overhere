@@ -29,7 +29,7 @@ export function ProfileRing({ m, size, pct, onPress }: { m: Model; size: number;
       </View>
       {/* the number, on the bottom of the ring */}
       <View style={{ position: 'absolute', bottom: 0, backgroundColor: t.acc, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 1.5, borderWidth: 2, borderColor: t.card }}>
-        <Text style={{ color: t.onAcc, fontSize: 11.5, fontWeight: '800' }}>{pct}%</Text>
+        <Text style={{ color: t.onAcc, fontSize: 13, fontWeight: '800' }}>{pct}%</Text>
       </View>
     </Pressable>
   );

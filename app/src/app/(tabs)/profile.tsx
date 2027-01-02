@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Header, HeaderIcon } from '@/components/Header';
 import { genderTxt, IntChips, PastRow, PersonRow, Ph, Stats, TimeChips } from '@/components/ProfileParts';
 import { ProfileRing } from '@/components/ProfileRing';
@@ -12,11 +12,11 @@ import { useTheme } from '@/lib/theme';
 const ageOf = (dob: string) => { const d = new Date(dob); return isNaN(+d) ? '' : Math.floor((Date.now() - +d) / 31557600000); };
 
 /* Your profile, as other people see it, plus what's left to verify and who you follow. App settings, safety and the
-   account are in Settings (the gear); sign out is also in the header so it's one tap away. */
+   account are in Settings (the gear), sign out too. */
 export default function Profile() {
   const t = useTheme();
   const m = useModel();
-  const { savePriv, toast, signOut } = useStore();
+  const { savePriv, toast } = useStore();
   const p = m.profile!;
   const fol = following(m), past = pastList(m, m.me).slice(0, 6);
   /* what's left of sign-up, the same score as the bar during sign-up (lib/signup.ts) and the website's profile */
@@ -38,17 +38,13 @@ export default function Profile() {
     savePriv(pv => ({ following: (Array.isArray(pv.following) ? pv.following as string[] : []).filter(x => x !== id) }));
     toast(`Unfollowed ${uname(m, id)}`);
   };
-  /* sign out from the header, asked first so a stray tap next to the gear doesn't log you out */
-  const confirmSignOut = () => Alert.alert('Sign out?', 'You can sign back in any time.',
-    [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut }]);
   return (
     <View style={{ flex: 1 }}>
-      {/* edit, settings and sign out at the top right */}
+      {/* edit and settings at the top right */}
       <Header title="Profile" right={
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <HeaderIcon icon="edit-2" label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <HeaderIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
-          <HeaderIcon icon="log-out" label="Sign out" onPress={confirmSignOut} />
         </View>
       } />
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 14, paddingBottom: 40 }}>
@@ -92,7 +88,7 @@ export default function Profile() {
                   <Icon name={g?.[0] ?? 'circle'} size={16} color={t.mute} />
                   <Text style={{ flex: 1, color: t.ink, fontSize: 15 }}>{x.label} <Text style={{ color: t.mute, fontSize: 13 }}>+{x.pts}%</Text></Text>
                   {g ? (x.key === 'face'
-                    ? <Btn title={g[1]} kind="soft" onPress={g[2]} style={{ minHeight: 34, paddingHorizontal: 12 }} />
+                    ? <Btn title={g[1]} kind="soft" onPress={g[2]} style={{ minHeight: 44, paddingHorizontal: 12 }} />
                     : <TextLink title={g[1]} onPress={g[2]} />) : null}
                 </Pressable>
               );
@@ -106,7 +102,7 @@ export default function Profile() {
           {past.length ? past.map((x, i) => {
             const a = x.act ? m.acts.find(y => y.id === x.act) : undefined;
             return <PastRow key={i} m={m} x={x} right={a && canRate(m, a)
-              ? <Btn title="Rate" kind="soft" onPress={() => router.push({ pathname: '/rate/[id]', params: { id: a.id } })} style={{ minHeight: 36, paddingHorizontal: 12 }} /> : null} />;
+              ? <Btn title="Rate" kind="soft" onPress={() => router.push({ pathname: '/rate/[id]', params: { id: a.id } })} style={{ minHeight: 44, paddingHorizontal: 12 }} /> : null} />;
           }) : <P small mute>Plans you host or join show up here.</P>}
         </Card>
 

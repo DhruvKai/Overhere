@@ -63,7 +63,7 @@ export function FeedbackSheet({ from, onClose }: { from: 'card' | 'profile' | 'm
             <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={l} onPress={() => setRating(i + 1)}
               style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: on ? t.acc : t.line, backgroundColor: on ? t.acc2 : t.chip }}>
               <Text style={{ fontSize: 24 }}>{e}</Text>
-              <Text style={{ fontSize: 11.5, color: on ? t.accink : t.mute, fontWeight: '600' }}>{l}</Text>
+              <Text style={{ fontSize: 13, color: on ? t.accink : t.mute, fontWeight: '600' }}>{l}</Text>
             </Pressable>
           );
         })}
@@ -100,13 +100,13 @@ export function FeedbackCard() {
           <Text style={{ fontSize: 22 }} accessibilityElementsHidden>💬</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>How&apos;s Overhere going so far?</Text>
-            <Text style={{ color: t.mute, fontSize: 12.5 }}>20 seconds, and it shapes what we build next.</Text>
+            <Text style={{ color: t.mute, fontSize: 13 }}>20 seconds, and it shapes what we build next.</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={() => { not(); setOpen(true); }}
-            style={{ backgroundColor: t.acc, borderRadius: 99, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' }}>
+            style={{ backgroundColor: t.acc, borderRadius: 99, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: t.onAcc, fontWeight: '700', fontSize: 14 }}>Tell us</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Not now" hitSlop={10} onPress={not}><Icon name="x" size={17} color={t.mute} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Not now" hitSlop={16} onPress={not}><Icon name="x" size={17} color={t.mute} /></Pressable>
         </View>
       ) : null}
       {open ? <FeedbackSheet from="card" onClose={() => setOpen(false)} /> : null}
@@ -153,8 +153,8 @@ export function MicroAsk() {
         backgroundColor: t.card, borderColor: t.line, borderWidth: 1, borderRadius: 18, padding: 14, paddingTop: 10,
         shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 12, color: t.mute }}>{score ? 'Thanks! One more thing' : 'Quick question'}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={score ? 'Skip' : 'Dismiss question'} hitSlop={10} onPress={close}><Icon name="x" size={16} color={t.mute} /></Pressable>
+        <Text style={{ fontSize: 13, color: t.mute }}>{score ? 'Thanks! One more thing' : 'Quick question'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={score ? 'Skip' : 'Dismiss question'} hitSlop={16} onPress={close}><Icon name="x" size={16} color={t.mute} /></Pressable>
       </View>
       {score ? (
         <>
@@ -163,8 +163,8 @@ export function MicroAsk() {
             style={{ fontSize: 16, minHeight: 64, textAlignVertical: 'top', backgroundColor: t.field, color: t.ink, borderRadius: 12, padding: 10, marginBottom: 6 }} />
           <Consent on={ok} onPress={() => setOk(!ok)} what="this is" />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn title="Skip" kind="ghost" onPress={close} style={{ flex: 1, minHeight: 40 }} />
-            <Btn title="Send" onPress={send} busy={busy} disabled={!text.trim() || !ok} style={{ flex: 1, minHeight: 40 }} />
+            <Btn title="Skip" kind="ghost" onPress={close} style={{ flex: 1, minHeight: 44 }} />
+            <Btn title="Send" onPress={send} busy={busy} disabled={!text.trim() || !ok} style={{ flex: 1, minHeight: 44 }} />
           </View>
         </>
       ) : (
@@ -175,7 +175,7 @@ export function MicroAsk() {
               <Pressable key={l} accessibilityRole="button" accessibilityLabel={l} onPress={() => answer(n)}
                 style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.chip }}>
                 <Text style={{ fontSize: 20 }}>{e}</Text>
-                <Text style={{ fontSize: 11.5, color: t.mute }}>{l}</Text>
+                <Text style={{ fontSize: 13, color: t.mute }}>{l}</Text>
               </Pressable>
             ))}
           </View>

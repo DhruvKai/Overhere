@@ -23,7 +23,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
             contentContainerStyle={{ padding: 20, paddingBottom: pad }} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
               <View style={{ flex: 1 }}><H size={20}>{title}</H></View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={onClose}><Icon name="x" size={20} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={14} onPress={onClose}><Icon name="x" size={20} /></Pressable>
             </View>
             {children}
           </ScrollView>

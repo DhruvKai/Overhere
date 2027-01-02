@@ -24,7 +24,7 @@ export default function PwMeter({ pw, email = '' }: { pw: string; email?: string
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 22 }}>
         <Text style={{ color: t.ink2, fontSize: 13, fontWeight: '600' }}>Password strength</Text>
         {label ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: tone.ink, backgroundColor: tone.bg, fontSize: 12, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: 'hidden' }}>{label}</Text>
+          <Text accessibilityLiveRegion="polite" style={{ color: tone.ink, backgroundColor: tone.bg, fontSize: 13, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: 'hidden' }}>{label}</Text>
         ) : null}
       </View>
       <View accessible accessibilityLabel={label ? `Password strength: ${label}` : 'Password strength'} style={{ flexDirection: 'row', gap: 5, marginTop: 8 }}>

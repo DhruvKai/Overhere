@@ -98,7 +98,7 @@ export function PlacePicker({ label, mode, value, picked, near, onChange, onPick
               <Text style={{ color: t.mute, fontSize: 13 }}>{p.kind}{p.state ? ' · ' + p.state : ''}</Text>
             </Pressable>
           ))}
-          {hits[0].by ? <Text style={{ color: t.mute, fontSize: 11.5, padding: 8, paddingTop: 6, textAlign: 'right' }}>Results from {hits[0].by}</Text> : null}
+          {hits[0].by ? <Text style={{ color: t.mute, fontSize: 13, padding: 8, paddingTop: 6, textAlign: 'right' }}>Results from {hits[0].by}</Text> : null}
         </View>
       ) : null}
     </View>

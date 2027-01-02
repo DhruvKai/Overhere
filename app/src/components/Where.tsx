@@ -23,7 +23,7 @@ export function WhereButton({ chip }: { chip?: boolean }) {
       <Pressable accessibilityRole="button" accessibilityLabel={`Showing plans ${c ? 'in ' + viewName(m) : 'near ' + homeName(m)}. Change city`} onPress={() => setOpen(true)}
         hitSlop={8} style={chip
           ? { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, maxWidth: 190, minHeight: 34, paddingHorizontal: 11, borderRadius: 99, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }
-          : { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 28 }}>
+          : { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 32 }}>
         <Icon name="map-pin" size={13} color={t.accink} />
         <Text style={{ color: t.ink2, fontWeight: chip ? '700' : '600', fontSize: chip ? 13 : 14, flexShrink: 1 }} numberOfLines={1}>{c ? viewName(m) : chip ? homeName(m) : 'Near ' + homeName(m)}</Text>
         <Icon name="chevron-down" size={14} color={t.mute} />

@@ -55,7 +55,7 @@ export function PhotoPair({ onSaved }: { onSaved?: () => void }) {
                 backgroundColor: t.field, alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.5 : 1 }}>
               {url ? <Image source={{ uri: url }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
               {busy === slot ? <ActivityIndicator color={url ? '#fff' : t.acc} />
-                : url ? <Text style={{ position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, overflow: 'hidden', backgroundColor: 'rgba(20,16,12,0.6)', color: '#fff', fontSize: 12, fontWeight: '600' }}>Change</Text>
+                : url ? <Text style={{ position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, overflow: 'hidden', backgroundColor: 'rgba(20,16,12,0.6)', color: '#fff', fontSize: 13, fontWeight: '600' }}>Change</Text>
                 : (<><Icon name="camera" size={26} color={t.mute} /><Text style={{ color: t.mute, fontWeight: '600', fontSize: 14 }}>Add photo {slot}</Text></>)}
             </Pressable>
           );

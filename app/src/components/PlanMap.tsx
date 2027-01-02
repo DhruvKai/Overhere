@@ -93,9 +93,14 @@ export function PlanMap({ m, list, here }: { m: Model; list: Plan[]; here: LL | 
     web.current?.injectJavaScript(`window.setHere&&window.setHere(${JSON.stringify(here)});true;`);
   }, [ready, hereKey, here]);
 
-  /* hand the pins over once the map is ready, and again when the list changes (fitting the view to the new set) */
+  /* hand the pins over once the map is ready, and again when they change (fitting the view to the new set). Fresh data
+     with the same pins leaves the map alone, so it doesn't move while you're looking around. */
+  const sent = useRef('');
   useEffect(() => {
-    if (ready) web.current?.injectJavaScript(`window.setPins&&window.setPins(${JSON.stringify(pins)},true);true;`);
+    const now = JSON.stringify(pins);
+    if (!ready || now === sent.current) return;
+    sent.current = now;
+    web.current?.injectJavaScript(`window.setPins&&window.setPins(${now},true);true;`);
   }, [ready, pins]);
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -150,7 +155,7 @@ export function PlanMap({ m, list, here }: { m: Model; list: Plan[]; here: LL | 
 const st = StyleSheet.create({
   box: { flex: 1, marginHorizontal: 16, marginBottom: 12, borderRadius: R, overflow: 'hidden' },
   ctl: { position: 'absolute', top: 10, right: 10, gap: 8 },
-  cb: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  cb: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   prev: { position: 'absolute', left: 10, right: 10, bottom: 10, borderRadius: 18, padding: 12, paddingTop: 14, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   x: { position: 'absolute', top: 6, right: 6, zIndex: 2, padding: 6 },
   row: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 10, borderRadius: 12, marginBottom: 6 },

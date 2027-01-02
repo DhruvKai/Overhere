@@ -61,7 +61,7 @@ export default function TabLayout() {
         headerShown: false,
         /* the middle column on tablets (lib/layout.ts); the tab bar stays full width */
         sceneStyle: { backgroundColor: t.bg, ...column },
-        tabBarActiveTintColor: t.acc,
+        tabBarActiveTintColor: t.accink,
         tabBarInactiveTintColor: t.mute,
         /* room for the tallest item (your photo), a little space under the items, and then a solid strip of its own
            behind the phone's ◀ ● ■ buttons, as in WhatsApp */
@@ -72,7 +72,7 @@ export default function TabLayout() {
             <View style={{ height: insets.bottom, backgroundColor: t.dark ? '#0B0A08' : '#E9E2D3' }} />
           </View>
         ),
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: 13, fontWeight: '600', marginTop: 2 },
       }}>
         <Tabs.Screen name="index" options={{ title: 'Swipe', tabBarIcon: icon('layers') }} />
         <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass'), tabBarButton: p => <TourTab spot="discover" {...p} /> }} />
@@ -81,7 +81,7 @@ export default function TabLayout() {
           title: 'Post',
           tabBarButton: () => <PostButton />,
         }} />
-        <Tabs.Screen name="plans" options={{ title: 'My plans', tabBarIcon: icon('message-circle'), tabBarButton: p => <TourTab spot="plans" {...p} /> }} />
+        <Tabs.Screen name="plans" options={{ title: 'My plans', tabBarIcon: icon('calendar'), tabBarButton: p => <TourTab spot="plans" {...p} /> }} />
         {/* your own photo, about the size of the other icons and labelled like them so the row lines up, ringed in green
             while you're on it */}
         <Tabs.Screen name="profile" options={{

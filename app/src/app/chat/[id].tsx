@@ -1,16 +1,16 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/nav';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ReasonSheet } from '@/components/ReasonSheet';
+import { LeaveSheet, RemoveSheet } from '@/components/LeaveRemove';
 import { ReportSheet } from '@/components/ReportSheet';
 import { Sheet } from '@/components/Sheet';
 import { TrustShareSheet } from '@/components/TrustShareSheet';
 import { Avatar, Badge, Btn, Empty, Field, Icon, P } from '@/components/ui';
 import { tipsOf } from '@/lib/feedback';
 import { api } from '@/lib/api';
-import { CHAT_REASONS, chatClosed, inChat, isPast, mutedOf, OPT_OUT, RM_REASONS, short, uname, type Msg } from '@/lib/model';
+import { CHAT_REASONS, chatClosed, inChat, isPast, mutedOf, uname, type Msg } from '@/lib/model';
 import { useModel, useStore } from '@/lib/store';
 import { tidyWhen } from '@/lib/when';
 import { useTheme } from '@/lib/theme';
@@ -23,6 +23,10 @@ export default function Chat() {
   const { run, toast, savePriv } = useStore();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  /* messages on their way: shown at once, faded, until they come back from the server as real ones. nth: it's your nth
+     message with these words, so it's hidden as soon as that many are there and never shows twice */
+  const [out, setOut] = useState<{ key: number; text: string; nth: number }[]>([]);
+  const sent = useRef(0);
   const [reportMsg, setReportMsg] = useState<Msg | null>(null);
   const [sheet, setSheet] = useState<'members' | 'poll' | 'trust' | 'leave' | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -39,15 +43,20 @@ export default function Chat() {
   const tips = !closed && !tipsOf(m)[a.id];
   /* newest first, for the inverted list */
   const msgs = [...(m.chats[a.id] ?? [])].reverse();
+  const mineSaying = (s: string) => msgs.filter(x => x.from === m.me && !x.sys && x.text === s).length;
+  const onWay = out.filter(x => mineSaying(x.text) < x.nth);
 
   async function send() {
     const body = text.trim();
     if (!body || !a) return;
+    const key = ++sent.current;
     setSending(true);
     setText('');
-    const ok = await run(() => api.sendMessage(a.id, body));
-    if (ok === undefined) setText(body);
-    setSending(false);
+    setOut(l => [...l, { key, text: body, nth: mineSaying(body) + onWay.filter(x => x.text === body).length + 1 }]);
+    /* you can send the next one as soon as this one has arrived, without waiting for everything to be read again */
+    const ok = await run(async () => { try { return await api.sendMessage(a.id, body); } finally { setSending(false); } });
+    setOut(l => l.filter(x => x.key !== key));
+    if (ok === undefined) setText(now => now || body);
   }
   async function postPoll() {
     /* times and dates are written the app's way ("8am" -> "8:00 AM", "5/11" -> "Thu, 5 Nov") */
@@ -60,13 +69,13 @@ export default function Chat() {
     savePriv(p => ({ muted: { ...(p.muted as object), [a.id]: !muted } }));
     toast(muted ? 'Chat notifications on' : 'Chat muted. You can still open it any time.');
   };
-  /* both ask for a reason (ReasonSheet below) */
+  /* both ask for a reason (LeaveRemove.tsx) */
   const remove = (u: string) => { setSheet(null); setRemoving(u); };
   const leave = () => setSheet('leave');
 
   const vote = (msg: Msg, opt: number) => run(() => api.vote(msg.id, opt));
   const headBtn = (icon: 'users' | 'bell' | 'bell-off', label: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}><Icon name={icon} size={20} /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 4, bottom: 4 }} onPress={onPress} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} /></Pressable>
   );
 
   return (
@@ -74,18 +83,18 @@ export default function Chat() {
       <Stack.Screen options={{
         title: a.desc.length > 22 ? a.desc.slice(0, 22) + '…' : a.desc,
         headerRight: () => (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {headBtn('users', 'Members', () => setSheet('members'))}
             {headBtn(muted ? 'bell-off' : 'bell', muted ? 'Unmute chat notifications' : 'Mute chat notifications', mute)}
             <Pressable accessibilityRole="button" accessibilityLabel="SOS: get help now" hitSlop={8} onPress={() => router.push({ pathname: '/sos', params: { id: a.id } })}
-              style={{ backgroundColor: t.bad, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 6 }}>
+              style={{ backgroundColor: '#B91C1C', borderRadius: 99, paddingHorizontal: 13, height: 36, marginLeft: 6, justifyContent: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13, letterSpacing: 0.5 }}>SOS</Text>
             </Pressable>
           </View>
         ),
       }} />
       <KeyboardSafe>
-        <Text style={{ color: t.mute, fontSize: 12.5, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
+        <Text style={{ color: t.mute, fontSize: 13, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
           Members: {[a.host, ...a.members].map(u => uname(m, u)).join(', ')} · full history visible to everyone{muted ? ' · notifications muted' : ''}
         </Text>
         <FlatList
@@ -93,6 +102,15 @@ export default function Chat() {
           data={msgs}
           keyExtractor={x => String(x.id)}
           contentContainerStyle={{ padding: 12, gap: 8 }}
+          ListHeaderComponent={onWay.length ? (
+            <View style={{ gap: 8 }}>
+              {onWay.map(x => (
+                <View key={x.key} accessibilityLabel={`Sending: ${x.text}`} style={{ alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: t.acc, opacity: 0.6, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 }}>
+                  <Text style={{ color: t.onAcc, fontSize: 16, lineHeight: 21 }}>{x.text}</Text>
+                </View>
+              ))}
+            </View>
+          ) : undefined}
           ListFooterComponent={tips ? (
             <View style={{ backgroundColor: t.newbg, borderColor: t.line, borderWidth: 1, borderRadius: 16, padding: 14, gap: 6, marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="shield" size={15} color={t.ok} /><Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>Meeting new people? A few tips</Text></View>
@@ -100,7 +118,7 @@ export default function Chat() {
               <P small>• Tell someone you trust where you&apos;ll be. <Text onPress={() => setSheet('trust')} style={{ color: t.accink, fontWeight: '700' }}>Share plan</Text></P>
               <P small>• Leave whenever you like. Tap SOS if you ever feel unsafe.</P>
               <P small>• Press and hold someone&apos;s message to report it.</P>
-              <Btn title="Got it" kind="soft" onPress={() => savePriv(p => ({ tips: { ...(p.tips as object), [a.id]: true } }))} style={{ minHeight: 38, marginTop: 4, alignSelf: 'flex-start' }} />
+              <Btn title="Got it" kind="soft" onPress={() => savePriv(p => ({ tips: { ...(p.tips as object), [a.id]: true } }))} style={{ minHeight: 44, marginTop: 4, alignSelf: 'flex-start' }} />
             </View>
           ) : undefined}
           renderItem={({ item: x }) => {
@@ -111,7 +129,7 @@ export default function Chat() {
               <Pressable onLongPress={() => (!me && !x.reported ? setReportMsg(x) : undefined)} delayLongPress={350}
                 accessibilityHint={!me ? 'Long press to report this message' : undefined}
                 style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: me ? t.acc : t.card, borderColor: t.line, borderWidth: me ? 0 : 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 }}>
-                {!me ? <Text style={{ color: t.accink, fontSize: 12, fontWeight: '700', marginBottom: 2 }}>{uname(m, x.from)}</Text> : null}
+                {!me ? <Text style={{ color: t.accink, fontSize: 13, fontWeight: '700', marginBottom: 2 }}>{uname(m, x.from)}</Text> : null}
                 {x.reported ? <Text style={{ color: t.mute, fontStyle: 'italic' }}>You reported this message.</Text>
                   : x.poll ? (
                     <View style={{ gap: 6, minWidth: 220 }}>
@@ -121,7 +139,7 @@ export default function Chat() {
                         return (
                           <Pressable key={j} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${o.t}: ${o.v.length} votes`}
                             onPress={() => vote(x, j)} disabled={closed}
-                            style={{ borderRadius: 10, overflow: 'hidden', borderWidth: 1.5, borderColor: on ? t.accink : t.line, backgroundColor: t.field, minHeight: 40, justifyContent: 'center' }}>
+                            style={{ borderRadius: 10, overflow: 'hidden', borderWidth: 1.5, borderColor: on ? t.accink : t.line, backgroundColor: t.field, minHeight: 48, justifyContent: 'center' }}>
                             <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: t.acc2 }} />
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 }}>
                               <Text style={{ color: t.ink, fontSize: 15 }}>{o.t}</Text>
@@ -130,7 +148,7 @@ export default function Chat() {
                           </Pressable>
                         );
                       })}
-                      <Text style={{ color: me ? t.onAcc : t.mute, fontSize: 12 }}>{total} {total === 1 ? 'vote' : 'votes'}{closed ? '' : ' · tap to vote'}</Text>
+                      <Text style={{ color: me ? t.onAcc : t.mute, fontSize: 13 }}>{total} {total === 1 ? 'vote' : 'votes'}{closed ? '' : ' · tap to vote'}</Text>
                     </View>
                   ) : <Text style={{ color: me ? t.onAcc : t.ink, fontSize: 16, lineHeight: 21 }}>{x.text}</Text>}
               </Pressable>
@@ -138,7 +156,7 @@ export default function Chat() {
           }}
         />
         {/* under the list, not inside it: the inverted list flips what's in it, and on Android that mirrored this line */}
-        {!msgs.length ? <Text style={{ color: t.mute, textAlign: 'center', padding: 16 }}>Say hi and agree where to meet.</Text> : null}
+        {!msgs.length && !onWay.length ? <Text style={{ color: t.mute, textAlign: 'center', padding: 16 }}>Say hi and agree where to meet.</Text> : null}
         {closed ? (
           <View accessibilityRole="text" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, paddingBottom: insets.bottom + 14, backgroundColor: t.field, borderTopWidth: 1, borderColor: t.line }}>
             <Icon name="lock" size={15} color={t.mute} />
@@ -172,7 +190,7 @@ export default function Chat() {
                 <Text style={{ flex: 1, color: t.ink, fontSize: 15 }}>{uname(m, u)}</Text>
               </Pressable>
               {u === a.host ? <Badge text="Host" tone="acc" />
-                : host && !past && u !== '?' ? <Btn title="Remove" kind="danger" onPress={() => { setSheet(null); remove(u); }} style={{ minHeight: 36, paddingHorizontal: 12 }} /> : null}
+                : host && !past && u !== '?' ? <Btn title="Remove" kind="danger" onPress={() => { setSheet(null); remove(u); }} style={{ minHeight: 44, paddingHorizontal: 12 }} /> : null}
             </View>
           ))}
           {!host && !past && a.members.includes(m.me) ? <Btn title="Leave the plan" kind="danger" icon="log-out" onPress={() => { setSheet(null); leave(); }} style={{ marginTop: 10 }} /> : null}
@@ -189,19 +207,8 @@ export default function Chat() {
         </Sheet>
       ) : null}
       {sheet === 'trust' ? <TrustShareSheet plan={a} onClose={() => setSheet(null)} /> : null}
-      {sheet === 'leave' ? (
-        <ReasonSheet title="Leave this plan?" reasons={OPT_OUT} action="Leave the plan"
-          intro={`You'll leave "${short(a.desc)}" and its group chat, and can't ask to join it again. ${uname(m, a.host)} and the group see your reason.`}
-          note={'"Feel uncomfortable with the group" and "Feel unsafe" stay private: the group only sees that you left, and our team looks at the plan. In danger right now? Call 112.'}
-          onClose={() => setSheet(null)}
-          onPick={async why => { if (await run(() => api.leaveActivity(a.id, why)) !== undefined) { setSheet(null); toast('You left the plan'); goBack(); } }} />
-      ) : null}
-      {removing ? (
-        <ReasonSheet title={`Remove ${uname(m, removing)}?`} reasons={RM_REASONS} action="Remove"
-          intro={`${uname(m, removing)} leaves the group chat and can't ask to join this plan again. They and the group see your reason.`}
-          onClose={() => setRemoving(null)}
-          onPick={async why => { if (await run(() => api.removeMember(a.id, removing, why)) !== undefined) { setRemoving(null); toast('Removed'); } }} />
-      ) : null}
+      {sheet === 'leave' ? <LeaveSheet a={a} onClose={() => setSheet(null)} onLeft={goBack} /> : null}
+      {removing ? <RemoveSheet a={a} who={removing} onClose={() => setRemoving(null)} /> : null}
     </>
   );
 }

@@ -2,15 +2,15 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { planHref, useGrow } from '@/components/Grow';
+import { planHref, useFace, useGrow } from '@/components/Grow';
 import { useTourSpot } from '@/components/Tour';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { DECK } from '@/lib/layout';
-import { COST_S, isTpl, isVer, kmAway, tags, tplMeta, tplWant, uname, whenStr, type Model, type Plan, type Tpl } from '@/lib/model';
+import { COST_S, isTpl, isVer, kmAway, placeLine, tags, tplMeta, tplWant, uname, whenStr, type Model, type Plan, type Tpl } from '@/lib/model';
 import { photoOf } from '@/lib/photos';
 import { sharePlan } from '@/lib/share';
 import { R, useTheme } from '@/lib/theme';
@@ -54,10 +54,12 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, onReady, holdLeft }: {
   /* the first-time tour points at the card and the join button (components/Tour.tsx) */
   useTourSpot('card', deckBox);
   const joinBtn = useTourSpot('join');
+  /* the card as the plan page closes into it: with its buttons, which only show there */
+  const face = useFace(topId, () => top ? <><DeckCard m={m} a={top} onOpen={() => {}} /><DeckBtns tpl={isTpl(top)} /></> : null);
   const openTop = () => {
     if (!top) return;
     if (isTpl(top)) return onReady(top);
-    grow.open(deckBox, { id: top.id, radius: R + 4 }, grown => router.push(planHref(top.id, grown)));
+    grow.open({ view: deckBox, face }, { id: top.id, radius: R + 4 }, grown => router.push(planHref(top.id, grown)));
   };
 
   /* .set()/.get() rather than .value, so the React Compiler can see what changes */
@@ -108,14 +110,14 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, onReady, holdLeft }: {
     return { transform: [{ scale: interpolate(Math.abs(!g || g === topId ? x.get() : 0), [0, limit], [0.95, 1], 'clamp') }] };
   }, [topId, limit]);
 
-  if (!top) return null;
-  const next = cards[1];
   const tap = (dir: 'left' | 'right') => {
     if (dir === 'left' && !holdLeft) gone.set(topId);
     if (dir === 'left' && !holdLeft) x.set(withTiming(-width * 1.4, { duration: 220 }, () => { scheduleOnRN(done, 'left' as const); }));
     else done(dir);
   };
 
+  if (!top) return null;
+  const next = cards[1];
   /* on a tablet the card stays card-sized in the middle (lib/layout.ts) */
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: DECK, alignSelf: 'center' }}>
@@ -134,20 +136,29 @@ export function SwipeDeck({ m, cards: ranked, onSwipe, onReady, holdLeft }: {
           ) : (
             <Animated.View key={a.id} style={[StyleSheet.absoluteFill, nextStyle]}><DeckCard m={m} a={a} /></Animated.View>
           ))}
-          {/* the buttons, on the bottom of the photo */}
-          <View style={s.btns} pointerEvents="box-none">
-            <Pressable accessibilityRole="button" accessibilityLabel="Skip" onPress={() => tap('left')} style={({ pressed }) => [s.round, s.skip, pressed && s.pressed]}>
-              <Icon name="x" size={26} color={t.bad} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Details" onPress={openTop} style={({ pressed }) => [s.round, s.small, pressed && s.pressed]}>
-              <Icon name="info" size={20} color="#fff" />
-            </Pressable>
-            <Pressable ref={joinBtn} accessibilityRole="button" accessibilityLabel={isTpl(top) ? 'Make it happen' : 'Request to join'} onPress={() => tap('right')} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
-              <Icon name={isTpl(top) ? 'zap' : 'heart'} size={25} color={t.onAcc} />
-            </Pressable>
-          </View>
+          <DeckBtns tpl={isTpl(top)} join={joinBtn} onSkip={() => tap('left')} onDetails={openTop} onJoin={() => tap('right')} />
         </View>
       </GestureDetector>
+    </View>
+  );
+}
+
+/* skip, details and join, on the bottom of the photo */
+function DeckBtns({ tpl, join, onSkip, onDetails, onJoin }: {
+  tpl: boolean; join?: RefObject<ViewInstance | null>; onSkip?: () => void; onDetails?: () => void; onJoin?: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={s.btns} pointerEvents="box-none">
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip" onPress={onSkip} style={({ pressed }) => [s.round, s.skip, pressed && s.pressed]}>
+        <Icon name="x" size={26} color={t.bad} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Details" onPress={onDetails} style={({ pressed }) => [s.round, s.small, pressed && s.pressed]}>
+        <Icon name="info" size={20} color="#fff" />
+      </Pressable>
+      <Pressable ref={join} accessibilityRole="button" accessibilityLabel={tpl ? 'Make it happen' : 'Request to join'} onPress={onJoin} style={({ pressed }) => [s.round, { backgroundColor: t.acc }, pressed && s.pressed]}>
+        <Icon name={tpl ? 'zap' : 'heart'} size={25} color={t.onAcc} />
+      </Pressable>
     </View>
   );
 }
@@ -198,7 +209,9 @@ function PlanCard({ m, a, onOpen }: { m: Model; a: Plan; onOpen?: () => void }) 
           {tg.map(x => <View key={x} style={s.tag}><Text style={s.tagT}>{x}</Text></View>)}
         </View>
         <Text style={s.title} numberOfLines={3}>{a.desc}</Text>
-        <Text style={s.meta} numberOfLines={1}>{whenStr(a.when)}{km != null ? ` · ${km.toFixed(1)} km` : ''}</Text>
+        <Text style={s.meta} numberOfLines={1}>{whenStr(a.when)}</Text>
+        {/* the distance first, so a long address never cuts it off */}
+        <Text style={[s.meta, { marginTop: 3 }]} numberOfLines={1}>{km != null ? `${km.toFixed(1)} km · ` : ''}{placeLine(a)}</Text>
         {/* the host as a small chip: photo, name and age, and the tick when verified */}
         <View style={s.host} accessible accessibilityLabel={`Hosted by ${uname(m, a.host)}${host?.age ? `, ${host.age}` : ''}`}>
           <Avatar m={m} id={a.host} size={22} />
@@ -220,7 +233,7 @@ const s = StyleSheet.create({
   hostT: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1 },
   pillBg: { backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 99 },
   tag: { backgroundColor: 'rgba(0,0,0,.35)', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
-  tagT: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  tagT: { color: '#fff', fontSize: 13, fontWeight: '700' },
   share: { position: 'absolute', top: 14, right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(20,16,12,.45)', alignItems: 'center', justifyContent: 'center' },
   stamp: { position: 'absolute', top: 28, borderWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,.85)' },
   stampT: { fontSize: 22, fontWeight: '900', letterSpacing: 2 },

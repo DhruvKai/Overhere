@@ -25,7 +25,7 @@ export function ReadyTag({ light }: { light?: boolean }) {
   return (
     <View style={[s.tag, { backgroundColor: light ? 'rgba(63,125,78,.92)' : t.acc2 }]}>
       <Icon name="zap" size={12} color={fg} />
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 }}>READY TO HOST</Text>
+      <Text style={{ color: fg, fontSize: 13, fontWeight: '800', letterSpacing: 0.6 }}>READY TO HOST</Text>
     </View>
   );
 }
@@ -70,7 +70,7 @@ export function ReadySheet({ t: tpl, onClose }: { t: Tpl | null; onClose: () => 
         <Meta icon="credit-card" text={COST[tpl.cost]} />
       </View>
       {want ? <P small style={{ color: t.accink, fontWeight: '700', marginBottom: 8 }}>{want}</P> : null}
-      <P small mute style={{ marginBottom: 14 }}>Nobody's going yet. Host it and pick when and where.</P>
+      <P small mute style={{ marginBottom: 14 }}>Nobody&apos;s going yet. Host it and pick when and where.</P>
 
       {live.length ? (
         <View style={{ marginBottom: 14 }}>
@@ -120,8 +120,8 @@ export function ReadyRow({ list, onOpen }: { list: Tpl[]; onOpen: (t: Tpl) => vo
             </View>
             <View style={{ padding: 10, gap: 4, flex: 1 }}>
               <Text style={{ color: t.ink, fontSize: 14, fontWeight: '700' }} numberOfLines={2}>{x.desc}</Text>
-              <Text style={{ color: t.mute, fontSize: 12 }} numberOfLines={1}>{tplMeta(x)}</Text>
-              <Text style={{ color: x.want ? t.accink : t.mute, fontSize: 12, fontWeight: x.want ? '700' : '400', marginTop: 'auto' }} numberOfLines={1}>
+              <Text style={{ color: t.mute, fontSize: 13 }} numberOfLines={1}>{tplMeta(x)}</Text>
+              <Text style={{ color: x.want ? t.accink : t.mute, fontSize: 13, fontWeight: x.want ? '700' : '400', marginTop: 'auto' }} numberOfLines={1}>
                 {x.mine && !x.want ? "You'd join" : tplWant(x)}
               </Text>
             </View>

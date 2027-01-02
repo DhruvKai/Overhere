@@ -16,7 +16,7 @@ export function Stats({ m, id, small }: { m: Model; id: string; small?: boolean 
       {([[tr.met, 'meetups'], [tr.shows, 'showed up'], [tr.noshows, 'no-shows']] as const).map(([n, l]) => (
         <View key={l} style={{ flex: 1, alignItems: 'center', backgroundColor: t.field, borderRadius: small ? 12 : 14, paddingVertical: small ? 7 : 10 }}>
           <Text style={{ color: t.ink, fontSize: small ? 17 : 20, fontWeight: '800' }}>{n}</Text>
-          <Text style={{ color: t.mute, fontSize: small ? 11.5 : 12 }} numberOfLines={1}>{l}</Text>
+          <Text style={{ color: t.mute, fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{l}</Text>
         </View>
       ))}
     </View>

@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { setInviteReady, takeInvite } from '@/lib/invite';
 import { column, COLUMN, onTablet } from '@/lib/layout';
 import { onPushTap, openFromPush, registerPush } from '@/lib/push';
-import { StoreProvider, useStore } from '@/lib/store';
+import { StoreProvider, useStore, useToastMsg } from '@/lib/store';
 import { applyThemePref, useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -37,7 +37,7 @@ if (!onTablet()) {
 
 /* Short messages over the tab bar. They go by themselves, and the cross (or a tap anywhere on it) closes one sooner. */
 function Toast() {
-  const { toastMsg, hideToast } = useStore();
+  const { toastMsg, hideToast } = useToastMsg();
   const t = useTheme(), insets = useSafeAreaInsets();
   if (!toastMsg) return null;
   return (
@@ -46,7 +46,7 @@ function Toast() {
         style={{ width: '100%', maxWidth: COLUMN - 32, backgroundColor: t.ink + 'E0', borderRadius: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 6, flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
         <Text style={{ flex: 1, color: t.bg, fontSize: 15, fontWeight: '600' }}>{toastMsg}</Text>
         <Pressable onPress={hideToast} accessibilityRole="button" accessibilityLabel="Close message" hitSlop={10}
-          style={{ width: 32, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ width: 32, height: 28, marginVertical: -3, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="x" size={18} color={t.bg} />
         </Pressable>
       </Pressable>

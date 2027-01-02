@@ -165,9 +165,9 @@ function Interests({ value, onChange }: { value: string[]; onChange: (next: stri
           {value.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               {value.slice(0, K).map(x => (
-                <Text key={x} style={{ backgroundColor: t.acc2, color: t.accink, fontSize: 12.5, fontWeight: '600', paddingHorizontal: 11, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' }}>{x}</Text>
+                <Text key={x} style={{ backgroundColor: t.acc2, color: t.accink, fontSize: 13, fontWeight: '600', paddingHorizontal: 11, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' }}>{x}</Text>
               ))}
-              {value.length > K ? <Text style={{ color: t.mute, fontSize: 12.5, fontWeight: '600', paddingLeft: 2 }}>+{value.length - K} more</Text> : null}
+              {value.length > K ? <Text style={{ color: t.mute, fontSize: 13, fontWeight: '600', paddingLeft: 2 }}>+{value.length - K} more</Text> : null}
             </View>
           ) : <Text style={{ color: t.mute, fontSize: 13 }}>Tap to pick at least {MIN_INTS}</Text>}
         </View>
@@ -212,7 +212,7 @@ function Locked({ label, value }: { label: string; value: string }) {
         <Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>{label}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: t.field, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 }}>
           <Icon name="lock" size={10} color={t.mute} />
-          <Text style={{ color: t.mute, fontSize: 11, fontWeight: '700' }}>Locked</Text>
+          <Text style={{ color: t.mute, fontSize: 13, fontWeight: '700' }}>Locked</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.line }}>

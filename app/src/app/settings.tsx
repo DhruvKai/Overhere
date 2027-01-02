@@ -29,6 +29,8 @@ export default function Settings() {
   const tc = trustedOf(m);
   const open = (page: string) => WebBrowser.openBrowserAsync(SITE + page);
 
+  const confirmSignOut = () => Alert.alert('Sign out?', 'You can sign back in any time.',
+    [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut }]);
   const deleteAccount = () => Alert.alert('Delete your account?',
     'Your profile, plans, requests and notifications are deleted for good. Plans you host are cancelled and their members told. This can\'t be undone.',
     [{ text: 'Cancel', style: 'cancel' }, {
@@ -70,7 +72,7 @@ export default function Settings() {
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: t.field, borderRadius: 12, padding: 3, marginBottom: 14 }}>
             {([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as [ThemePref, string][]).map(([k, l]) => (
               <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: theme === k }} onPress={() => pickTheme(k)}
-                style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: theme === k ? t.card : 'transparent' }}>
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 10, backgroundColor: theme === k ? t.card : 'transparent' }}>
                 <Text style={{ color: theme === k ? t.ink : t.mute, fontWeight: '700', fontSize: 14 }}>{l}</Text>
               </Pressable>
             ))}
@@ -95,7 +97,7 @@ export default function Settings() {
         </Card>
 
         <Card style={{ paddingVertical: 4 }}>
-          <Row icon="log-out" label="Sign out" onPress={signOut} />
+          <Row icon="log-out" label="Sign out" onPress={confirmSignOut} />
           <Row icon="trash-2" label="Delete my account" onPress={deleteAccount} danger />
         </Card>
         <P small mute style={{ textAlign: 'center' }}>Overhere {Constants.expoConfig?.version} · beta</P>

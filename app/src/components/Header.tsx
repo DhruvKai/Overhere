@@ -57,8 +57,8 @@ export function UpdatesButton({ size = 44, tour }: { size?: number; tour?: boole
       <Icon name="bell" size={20} />
       {/* soft: a pale badge with the number in the brand green, rather than a bright red one */}
       {unread ? (
-        <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: t.acc2, borderWidth: 1.5, borderColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: t.accink, fontSize: 10.5, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text>
+        <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 21, height: 21, borderRadius: 10.5, paddingHorizontal: 4, backgroundColor: t.acc2, borderWidth: 1.5, borderColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: t.accink, fontSize: 13, fontWeight: '700' }}>{unread > 9 ? '9+' : unread}</Text>
         </View>
       ) : null}
     </Pressable>

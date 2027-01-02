@@ -15,9 +15,7 @@ type Store = {
   session: Session | null;
   model: Model | null;            // null until the first app_state after signing in
   error: string;
-  toastMsg: string;
   toast: (msg: string) => void;
-  hideToast: () => void;
   refresh: () => Promise<void>;
   /* Run an action, then read everything again. Returns the answer, or undefined if it failed (already shown). */
   run: <T>(fn: () => Promise<T>) => Promise<T | true | undefined>;
@@ -34,6 +32,10 @@ type Store = {
 };
 
 const Ctx = createContext<Store | null>(null);
+/* The message showing now, kept apart from the rest so that showing one doesn't redraw every screen (only Toast in
+   app/_layout.tsx reads it). */
+const ToastCtx = createContext<{ toastMsg: string; hideToast: () => void }>({ toastMsg: '', hideToast: () => {} });
+export const useToastMsg = () => useContext(ToastCtx);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -145,9 +147,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { clearTimeout(t); supabase.removeChannel(ch); sub.remove(); };
   }, [uid, refresh]);
 
-  const value = useMemo<Store>(() => ({ ready, session, model, error, toastMsg, toast, hideToast, refresh, run, savePriv, saveAsked, micro, askMicro, endMicro, signOut }),
-    [ready, session, model, error, toastMsg, toast, hideToast, refresh, run, savePriv, saveAsked, micro, askMicro, endMicro, signOut]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const value = useMemo<Store>(() => ({ ready, session, model, error, toast, refresh, run, savePriv, saveAsked, micro, askMicro, endMicro, signOut }),
+    [ready, session, model, error, toast, refresh, run, savePriv, saveAsked, micro, askMicro, endMicro, signOut]);
+  const message = useMemo(() => ({ toastMsg, hideToast }), [toastMsg, hideToast]);
+  return <Ctx.Provider value={value}><ToastCtx.Provider value={message}>{children}</ToastCtx.Provider></Ctx.Provider>;
 }
 
 export function useStore() {

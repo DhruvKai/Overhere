@@ -7,6 +7,7 @@ import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { introPending } from '@/components/Intro';
 import { tipsOf } from '@/lib/feedback';
+import { measure, type Box } from '@/lib/measure';
 import { useStore } from '@/lib/store';
 import { R, useTheme } from '@/lib/theme';
 
@@ -53,12 +54,6 @@ export function TourTab({ spot, style, ...p }: BottomTabBarButtonProps & { spot:
     </View>
   );
 }
-
-type Box = { x: number; y: number; w: number; h: number };
-const measure = (v: ViewInstance | null | undefined) => new Promise<Box | null>(done => {
-  if (!v) return done(null);
-  v.measureInWindow((x, y, w, h) => done(w > 0 && h > 0 ? { x, y, w, h } : null));
-});
 
 /* Over the tabs (app/(tabs)/_layout.tsx). It shows on Swipe only, and waits until the startup animation is over. */
 export function Tour() {
